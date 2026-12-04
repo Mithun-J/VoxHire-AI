@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MockMate AI – Interview Report</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        * { font-family: 'Plus Jakarta Sans', sans-serif; }
+
+        body {
+            background: #c8d8cd;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+
+        @page { size: A4; margin: 0; }
+
+        @media print {
+            body { background: #fff !important; }
+            .page-container { box-shadow: none !important; margin: 0 !important; width: 210mm !important; min-height: 297mm !important; }
+            .no-print { display: none !important; }
+        }
+
+        .accent-bar {
+            background: linear-gradient(90deg, #059669 0%, #10b981 50%, #34d399 100%);
+        }
+
+        .score-bg {
+            background: conic-gradient(#059669 0deg, #10b981 calc(var(--pct) * 3.6deg), #d1fae5 calc(var(--pct) * 3.6deg) 360deg);
+            border-radius: 50%;
+        }
+
+        .tag-good  { background:#dcfce7; color:#15803d; border:1px solid #86efac; }
+        .tag-mod   { background:#fef9c3; color:#a16207; border:1px solid #fde047; }
+        .tag-poor  { background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; }
+
+        .section-label {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: #6b7280;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen p-8 flex items-center justify-center">
+
+    <!-- A4 Page -->
+    <div class="page-container w-[210mm] min-h-[297mm] bg-white shadow-2xl mx-auto relative overflow-hidden">
+
+        <!-- Top accent stripe -->
+        <div class="accent-bar h-1.5 w-full"></div>
+
+        <!-- ===== HEADER ===== -->
+        <div class="px-10 pt-8 pb-6 flex items-center justify-between border-b border-slate-100">
+            <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-md shadow-emerald-200">
+                    <span class="text-white font-black text-lg">M</span>
+                </div>
+                <div>
+                    <div class="text-slate-900 font-extrabold text-xl tracking-tight leading-none">MockMate <span class="text-emerald-600">AI</span></div>
+                    <div class="text-slate-400 text-[11px] font-medium mt-0.5 tracking-widest uppercase">Interview Evaluation Report</div>
+                </div>
+            </div>
+            <div class="text-right">
+                <div class="text-xs text-slate-400 font-medium">{{ metadata.report_date }}</div>
+                <div class="text-[11px] text-slate-300 mt-0.5">{{ metadata.session_type }}</div>
+            </div>
+        </div>
+
+        <div class="px-10 py-7">
+
+            <!-- ===== CANDIDATE STRIP ===== -->
+            <div class="flex items-center gap-8 mb-7 px-5 py-3.5 bg-slate-50 rounded-xl border border-slate-100">
+                <div>
+                    <div class="section-label mb-0.5">Candidate</div>
+                    <div class="text-slate-800 font-bold text-sm">{{ metadata.candidate_id }}</div>
+                </div>
+                <div class="w-px h-8 bg-slate-200"></div>
+                <div>
+                    <div class="section-label mb-0.5">Mode</div>
+                    <div class="text-slate-800 font-bold text-sm">{{ metadata.evaluation_mode }}</div>
+                </div>
+                <div class="w-px h-8 bg-slate-200"></div>
+                <div>
+                    <div class="section-label mb-0.5">Session Type</div>
+                    <div class="text-slate-800 font-bold text-sm">{{ metadata.session_type }}</div>
+                </div>
+            </div>
+
+            <!-- ===== SCORE SECTION ===== -->
+            <div class="flex gap-8 items-center mb-7 pb-7 border-b border-slate-100">
+
+                <!-- Donut Score -->
+                <div class="flex-shrink-0 relative w-36 h-36">
+                    <svg class="w-36 h-36 -rotate-90" viewBox="0 0 144 144">
+                        <circle cx="72" cy="72" r="58" stroke="#d1fae5" stroke-width="14" fill="none"/>
+                        <circle cx="72" cy="72" r="58"
+                            stroke="url(#eg)" stroke-width="14" fill="none"
+                            stroke-dasharray="364.42"
+                            stroke-dashoffset="{{ 364.42 * (1 - overall_score / 100) }}"
+                            stroke-linecap="round"/>
+                        <defs>
+                            <linearGradient id="eg" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" style="stop-color:#059669"/>
+                                <stop offset="100%" style="stop-color:#34d399"/>
+                            </linearGradient>
+                        </defs>
+                    </svg>
+                    <div class="absolute inset-0 flex flex-col items-center justify-center">
+                        <span class="text-slate-900 font-black text-4xl leading-none">{{ overall_score | int }}</span>
+                        <span class="text-slate-400 text-xs font-semibold">/100</span>
+                    </div>
+                </div>
+
+                <!-- Score Details -->
+                <div class="flex-1">
+                    <div class="flex items-center gap-3 mb-2.5">
+                        <h2 class="text-slate-900 font-extrabold text-2xl">Overall Score</h2>
+                        <span class="px-3 py-1 rounded-full text-xs font-bold
+                            {% if overall_score >= 80 %}tag-good{% elif overall_score >= 60 %}tag-mod{% else %}tag-poor{% endif %}">
+                            {{ performance_category }}
+                        </span>
+                    </div>
+                    <p class="text-slate-500 text-sm leading-relaxed">{{ summary_text | safe }}</p>
+
+                    <!-- Mini score bar -->
+                    <div class="mt-4">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-xs text-slate-400 font-medium">Performance Score</span>
+                            <span class="text-xs font-bold text-emerald-600">{{ overall_score | int }}%</span>
+                        </div>
+                        <div class="h-2 rounded-full bg-slate-100 overflow-hidden">
+                            <div class="h-full rounded-full accent-bar" data-width="{{ overall_score | int }}"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {% if observations.communication %}
+            <!-- ===== PERFORMANCE BREAKDOWN ===== -->
+            <div class="mb-7">
+                <div class="section-label mb-3">Performance Breakdown</div>
+                <div class="grid grid-cols-3 gap-4">
+
+                    <!-- Communication -->
+                    <div class="rounded-xl border-2 border-emerald-300 bg-emerald-50 p-4">
+                        <div class="flex items-center gap-2 mb-3">
+                            <div class="w-7 h-7 rounded-lg bg-emerald-100 flex items-center justify-center">
+                                <i class="fas fa-comment-dots text-emerald-600 text-xs"></i>
+                            </div>
+                            <span class="text-emerald-700 font-bold text-[11px] uppercase tracking-wide">Communication</span>
+                        </div>
+                        <ul class="space-y-1.5">
+                            {% for item in observations.communication %}
+                            <li class="flex items-start gap-1.5 text-slate-600 text-[11px] leading-snug">
+                                <span class="text-emerald-500 mt-0.5 font-bold">›</span>{{ item }}
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+
+                    <!-- Confidence -->
+                    <div class="rounded-xl border-2 border-blue-300 bg-blue-50 p-4">
+                        <div class="flex items-center gap-2 mb-3">
+                            <div class="w-7 h-7 rounded-lg bg-blue-100 flex items-center justify-center">
+                                <i class="fas fa-shield-alt text-blue-600 text-xs"></i>
+                            </div>
+                            <span class="text-blue-700 font-bold text-[11px] uppercase tracking-wide">Confidence</span>
+                        </div>
+                        <ul class="space-y-1.5">
+                            {% for item in observations.confidence %}
+                            <li class="flex items-start gap-1.5 text-slate-600 text-[11px] leading-snug">
+                                <span class="text-blue-500 mt-0.5 font-bold">›</span>{{ item }}
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+
+                    <!-- Composure -->
+                    <div class="rounded-xl border-2 border-amber-300 bg-amber-50 p-4">
+                        <div class="flex items-center gap-2 mb-3">
+                            <div class="w-7 h-7 rounded-lg bg-amber-100 flex items-center justify-center">
+                                <i class="fas fa-brain text-amber-600 text-xs"></i>
+                            </div>
+                            <span class="text-amber-700 font-bold text-[11px] uppercase tracking-wide">Composure</span>
+                        </div>
+                        <ul class="space-y-1.5">
+                            {% for item in observations.composure %}
+                            <li class="flex items-start gap-1.5 text-slate-600 text-[11px] leading-snug">
+                                <span class="text-amber-500 mt-0.5 font-bold">›</span>{{ item }}
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+
+            {% if has_data %}
+            <!-- ===== INSIGHT CALLOUT ===== -->
+            <div class="mb-7 flex gap-4 p-4 bg-emerald-50 rounded-xl border-2 border-emerald-400 border-l-4 border-l-emerald-600">
+                <i class="fas fa-lightbulb text-emerald-500 mt-0.5"></i>
+                <div>
+                    <div class="section-label mb-1 text-emerald-700">AI Summary Insight</div>
+                    <p class="text-slate-600 text-[12px] leading-relaxed">
+                        The candidate shows potential, but performance currently reflects
+                        <strong class="text-slate-800">{% if overall_score < 70 %}execution issues rather than knowledge gaps{% else %}a solid foundation with room for refinement{% endif %}</strong>.
+                        With improved response structuring and clearer articulation, overall effectiveness can improve significantly.
+                    </p>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- ===== BOTTOM TWO COLUMNS ===== -->
+            <div class="grid grid-cols-2 gap-4">
+
+                <!-- AI Summary -->
+                <div class="rounded-xl border-2 border-slate-300 bg-slate-50 p-4">
+                    <div class="section-label mb-3">AI Interpretation</div>
+                    <div class="space-y-2">
+                        {% if ai_summary %}
+                        {% for item in ai_summary %}
+                        <div class="flex items-center gap-2">
+                            {% if item.value in ['Good', 'Strong', 'Satisfactory'] %}
+                            <i class="fas fa-check-circle text-emerald-500 text-xs w-4"></i>
+                            <span class="text-slate-600 text-[12px]"><span class="font-semibold text-slate-700">{{ item.label }}:</span> <span class="text-emerald-600 font-bold">{{ item.value }}</span></span>
+                            {% elif item.value == 'Moderate' %}
+                            <i class="fas fa-minus-circle text-amber-500 text-xs w-4"></i>
+                            <span class="text-slate-600 text-[12px]"><span class="font-semibold text-slate-700">{{ item.label }}:</span> <span class="text-amber-600 font-bold">{{ item.value }}</span></span>
+                            {% else %}
+                            <i class="fas fa-times-circle text-rose-500 text-xs w-4"></i>
+                            <span class="text-slate-600 text-[12px]"><span class="font-semibold text-slate-700">{{ item.label }}:</span> <span class="text-rose-600 font-bold">{{ item.value }}</span></span>
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                        {% else %}
+                        <p class="text-slate-400 text-[12px] italic">No AI interpretation available.</p>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Recommendations -->
+                <div class="rounded-xl border-2 border-emerald-300 bg-emerald-50 p-4">
+                    <div class="section-label mb-3 text-emerald-700">Recommendations</div>
+                    <div class="space-y-2">
+                        {% for rec in recommendations %}
+                        <div class="flex items-start gap-2">
+                            <i class="fas fa-arrow-right text-emerald-500 text-[10px] mt-1 w-3"></i>
+                            <span class="text-slate-600 text-[12px] leading-relaxed">{{ rec }}</span>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== FOOTER ===== -->
+            <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <div class="accent-bar w-4 h-0.5 rounded-full"></div>
+                    <span class="text-[10px] text-slate-400">MockMate AI · Confidential Interview Assessment</span>
+                </div>
+                <span class="text-[10px] text-slate-300 font-mono">{{ metadata.report_date }}</span>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Print Button -->
+    <div class="no-print fixed bottom-6 right-6">
+        <button onclick="window.print()"
+            class="flex items-center gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white px-5 py-3 rounded-xl text-sm font-bold shadow-xl shadow-emerald-500/30 transition-all hover:scale-105">
+            <i class="fas fa-print"></i> Save as PDF
+        </button>
+    </div>
+
+    <script>
+        document.querySelectorAll('[data-width]').forEach(el => {
+            el.style.width = el.dataset.width + '%';
+        });
+    </script>
+</body>
+</html>

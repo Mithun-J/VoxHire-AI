@@ -1,0 +1,86 @@
+/* MockMate AI — Dark Ocean Slate & Deep Teal Theme (Light mode optional) */
+:root {
+  --ts-bg: #f4f7f9;
+  --ts-surface: #ffffff;
+  --ts-surface-alt: #e9eff3;
+  --ts-ink: #16242b;
+  --ts-muted: #52646d;
+  --ts-line: #d3dde3;
+  --ts-accent: #0d7d8a;
+  --ts-accent-ink: #ffffff;
+  --ts-accent-soft: rgba(13, 125, 138, 0.12);
+}
+
+.dark {
+  --ts-bg: #0c151a;
+  --ts-surface: #132027;
+  --ts-surface-alt: #1a2b34;
+  --ts-ink: #edf4f6;
+  --ts-muted: #93a8b2;
+  --ts-line: #21343e;
+  --ts-accent: #2ec4d6;
+  --ts-accent-ink: #081318;
+  --ts-accent-soft: rgba(46, 196, 214, 0.14);
+}
+
+html, body {
+  font-family: "Schibsted Grotesk", system-ui, sans-serif !important;
+  background-color: var(--ts-bg) !important;
+  background-image: none !important;
+  color: var(--ts-ink) !important;
+}
+
+code, pre, .font-mono {
+  font-family: "JetBrains Mono", ui-monospace, monospace !important;
+}
+
+h1, h2, h3, h4 {
+  letter-spacing: -0.025em;
+}
+
+/* Crisp flat cards with hairline borders */
+.glass-card, .neo-card, .q-accordion {
+  background: var(--ts-surface) !important;
+  border: 1px solid var(--ts-line) !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-radius: 14px !important;
+}
+
+.dark .glass-card, .dark .neo-card, .dark .q-accordion {
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35) !important;
+}
+
+.neo-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--ts-accent) !important;
+  box-shadow: 0 8px 24px rgba(13, 125, 138, 0.14) !important;
+}
+
+.dark .neo-card:hover {
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5) !important;
+}
+
+.navbar-glass {
+  background: var(--ts-surface) !important;
+  border-bottom: 1px solid var(--ts-line) !important;
+  backdrop-filter: none !important;
+}
+
+/* Remove decorative purple/glow blobs */
+.bg-gradient-mesh,
+.confidence-glow {
+  display: none !important;
+}
+
+.text-gradient,
+.text-gradient-premium {
+  background: none !important;
+  -webkit-text-fill-color: var(--ts-accent) !important;
+  color: var(--ts-accent) !important;
+}
+
+.confidence-circle {
+  background: conic-gradient(from 0deg, var(--ts-accent) 0%, var(--ts-line) 0%) !important;
+}

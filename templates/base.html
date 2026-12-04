@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="google-site-verification" content="A71xj50ajMRh0zbcQiaWAVb_lI3wCVhp2MXWP0W6nEk" />
+    <title>{% block title %}MockMate – Your AI Interview Partner{% endblock %}</title>
+    <script>
+        (function () {
+            try {
+                if (localStorage.getItem('darkMode') !== 'false') {
+                    document.documentElement.classList.add('dark');
+                }
+            } catch (e) {}
+        })();
+    </script>
+    <meta name="description"
+        content="{% block description %}Practice job interviews with AI. Get real-time feedback on your answers, body language, and expressions.{% endblock %}">
+    <meta name="keywords"
+        content="{% block keywords %}AI interview, mock interview, interview practice, career prep, interview coaching{% endblock %}">
+
+    <!-- Favicon -->
+    <link rel="icon" href="{{ url_for('static', filename='images/app_icon.png') }}" type="image/png">
+
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="{{ request.url }}">
+    <meta property="og:title" content="{% block og_title %}{{ self.title() }}{% endblock %}">
+    <meta property="og:description" content="{% block og_description %}{{ self.description() }}{% endblock %}">
+    <meta property="og:image" content="{{ url_for('static', filename='og-image.jpg', _external=True) }}">
+
+    <!-- Twitter -->
+    <meta property="twitter:card" content="summary_large_image">
+    <meta property="twitter:url" content="{{ request.url }}">
+    <meta property="twitter:title" content="{{ self.title() }}">
+    <meta property="twitter:description" content="{{ self.description() }}">
+    <meta property="twitter:image" content="{{ url_for('static', filename='og-image.jpg', _external=True) }}">
+
+    {% block head %}{% endblock %}
+
+    <!-- Fonts: Schibsted Grotesk & JetBrains Mono (Taste Skill dealt pairing) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+    <!-- Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/taste-app.css') }}">
+
+    <!-- Tailwind CSS (CDN) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                fontFamily: {
+                    sans: ['Schibsted Grotesk', 'system-ui', 'sans-serif'],
+                    mono: ['JetBrains Mono', 'monospace'],
+                },
+                extend: {
+                    colors: {
+                        primary: {
+                            50: '#eff9fa', 100: '#d7f0f3', 200: '#b3e1e7', 300: '#7ecbd5',
+                            400: '#38bccb', 500: '#1797a6', 600: '#0d7480', 700: '#0b5d67',
+                            800: '#0e4c54', 900: '#103e45', 950: '#08272c',
+                        },
+                        accent: {
+                            50: '#f7f9fa', 100: '#ecf0f2', 200: '#d7e0e4', 300: '#b5c3ca',
+                            400: '#889aa3', 500: '#5d6b72', 600: '#45545c', 700: '#324149',
+                            800: '#1f3038', 900: '#162329', 950: '#0f181c',
+                        }
+                    },
+                    borderRadius: {
+                        '4xl': '1.5rem',
+                        '5xl': '2rem',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        :root {
+            --bg-page: #f4f7f9;
+            --bg-card: #ffffff;
+            --text-main: #16242b;
+            --text-muted: #52646d;
+            --border-color: #d3dde3;
+
+            --glass-bg: #ffffff;
+            --glass-border: #d3dde3;
+            --glass-shadow: 0 1px 3px rgba(15, 24, 28, 0.05);
+        }
+
+        .dark {
+            --bg-page: #0c151a;
+            --bg-card: #132027;
+            --text-main: #edf4f6;
+            --text-muted: #93a8b2;
+            --border-color: #21343e;
+
+            --glass-bg: #132027;
+            --glass-border: #21343e;
+            --glass-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+        }
+
+        html.dark body {
+            background-color: #0c151a !important;
+            background-image: none !important;
+            color: var(--text-main);
+        }
+
+        html:not(.dark) body {
+            background-color: var(--bg-page);
+            background-image: none;
+        }
+
+        body {
+            font-family: 'Schibsted Grotesk', system-ui, sans-serif;
+            background-color: var(--bg-page);
+            color: var(--text-main);
+            transition: none;
+        }
+
+        .bg-page { background-color: var(--bg-page); }
+        .text-main { color: var(--text-main); }
+        .text-muted { color: var(--text-muted); }
+
+        .glass {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            box-shadow: var(--glass-shadow);
+        }
+
+        .glass-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 0.875rem;
+        }
+
+        .text-gradient {
+            color: #0d7480;
+        }
+        .dark .text-gradient {
+            color: #38bccb;
+        }
+
+        .bg-gradient-mesh {
+            background-color: transparent;
+            background-image:
+                radial-gradient(at 40% 20%, hsla(28, 100%, 74%, 1) 0px, transparent 50%),
+                radial-gradient(at 80% 0%, hsla(189, 100%, 56%, 1) 0px, transparent 50%),
+                radial-gradient(at 0% 50%, hsla(340, 100%, 76%, 1) 0px, transparent 50%),
+                radial-gradient(at 80% 50%, hsla(340, 100%, 76%, 1) 0px, transparent 50%),
+                radial-gradient(at 0% 100%, hsla(22, 100%, 77%, 1) 0px, transparent 50%),
+                radial-gradient(at 80% 100%, hsla(242, 100%, 70%, 1) 0px, transparent 50%),
+                radial-gradient(at 0% 0%, hsla(343, 100%, 76%, 1) 0px, transparent 50%);
+        }
+
+        /* Navbar & Dropdowns */
+        .navbar-glass {
+            backdrop-filter: blur(12px);
+            background: var(--glass-bg);
+            border-bottom: 1px solid var(--glass-border);
+            transition: transform 0.3s ease-in-out;
+            z-index: 50;
+        }
+
+        .navbar-glass.nav-hidden {
+            transform: translateY(-100%);
+        }
+
+        .dark-mode-toggle {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+
+        .dark-mode-toggle:hover {
+            transform: rotate(15deg) scale(1.1);
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--text-muted);
+        }
+    </style>
+</head>
+
+<body class="bg-page text-main min-h-screen transition-colors duration-300">
+    <!-- Toast Container for Flash Messages -->
+    <div id="toast-container" class="fixed top-20 right-4 z-[9999] flex flex-col gap-3 pointer-events-none">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        {% for category, message in messages %}
+        <!-- Unified Toast -->
+        <div
+            class="toast-message pointer-events-auto 
+                    bg-white dark:bg-[#172328] border border-[#d7e0e4] dark:border-[#293c44] border-l-4 
+                    {% if category == 'success' %}border-l-emerald-500{% elif category == 'error' %}border-l-rose-500{% else %}border-l-[#0d7480] dark:border-l-[#38bccb]{% endif %}
+                    p-4 rounded-xl shadow-lg flex items-start gap-4 min-w-[320px] max-w-sm transition-all duration-300">
+
+            <!-- Icon -->
+            <div
+                class="mt-0.5 rounded-full p-1 
+                        {% if category == 'success' %}bg-emerald-500/10 text-emerald-600 dark:text-emerald-400{% elif category == 'error' %}bg-rose-500/10 text-rose-600 dark:text-rose-400{% else %}bg-[#0d7480]/10 text-[#0d7480] dark:bg-[#38bccb]/15 dark:text-[#38bccb]{% endif %}">
+                <i
+                    class="fas {% if category == 'success' %}fa-check{% elif category == 'error' %}fa-exclamation{% else %}fa-info{% endif %} text-sm"></i>
+            </div>
+
+            <!-- Content -->
+            <div class="flex-1">
+                <div
+                    class="font-bold text-sm {% if category == 'success' %}text-emerald-700 dark:text-emerald-400{% elif category == 'error' %}text-rose-700 dark:text-rose-400{% else %}text-[#0d7480] dark:text-[#38bccb]{% endif %}">
+                    {% if category == 'success' %}Success{% elif category == 'error' %}Error{% else %}Notice{% endif %}
+                </div>
+                <div class="text-sm font-medium text-[#1f3038] dark:text-[#eef4f6] mt-0.5 leading-snug">
+                    {{ message }}
+                </div>
+            </div>
+
+            <!-- Close Button -->
+            <button onclick="dismissToast(this.parentElement)"
+                class="text-[#5d6b72] dark:text-[#9cb0b8] hover:text-[#1f3038] dark:hover:text-[#eef4f6] transition-colors">
+                <i class="fas fa-times text-sm"></i>
+            </button>
+        </div>
+        {% endfor %}
+        {% endif %}
+        {% endwith %}
+    </div>
+
+    <script>
+        // Global dismiss function
+        function dismissToast(element) {
+            element.classList.remove('animate__fadeInRight');
+            element.classList.add('animate__fadeOutRight');
+            setTimeout(() => element.remove(), 400); // Wait for animation
+        }
+
+        document.addEventListener('DOMContentLoaded', function () {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+
+            const toasts = container.querySelectorAll('.toast-message');
+            const seenMessages = new Set();
+            const uniqueToasts = [];
+
+            // 1. FILTER DUPLICATES (Keep only first instance of each message)
+            toasts.forEach(toast => {
+                const msgEl = toast.querySelector('.flex-1 div:last-child');
+                const textContent = msgEl ? msgEl.textContent.trim() : toast.textContent.trim();
+
+                if (seenMessages.has(textContent)) {
+                    toast.remove(); // Impossible duplicate
+                } else {
+                    seenMessages.add(textContent);
+                    uniqueToasts.push(toast);
+                }
+            });
+
+            // 2. AUTO-DISMISS REMAINING (Staggered for nice effect)
+            uniqueToasts.forEach((toast, index) => {
+                // Set timeout based on reading length, min 3s, max 7s
+                const textLength = toast.textContent.length;
+                const duration = Math.min(Math.max(textLength * 50, 3000), 7000);
+
+                setTimeout(() => {
+                    dismissToast(toast);
+                }, duration + (index * 500)); // Stagger slightly
+            });
+        });
+    </script>
+
+    <!-- Navigation - Hidden on interview page -->
+    {% if request.endpoint not in ['interview', 'home', 'login', 'signup'] %}
+    <!-- Navbar: Conditional Initial State -->
+    <nav class="navbar-glass border-b border-[#d7e0e4] dark:border-[#293c44] z-50 transition-transform duration-300 {% if request.endpoint in ['dashboard', 'ai_coach'] %}fixed w-full nav-hidden{% else %}sticky top-0{% endif %}"
+        id="navbar">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center">
+                    <a href="{{ url_for('home') }}" class="flex items-center gap-2 hover:opacity-90 transition group">
+                        <!-- Custom Neutron Icon -->
+                        <svg class="w-10 h-10 mr-3 hover:rotate-180 transition-transform duration-700"
+                            viewBox="0 0 60 60" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <defs>
+                                <linearGradient id="cleanGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%" style="stop-color:#0d7480;stop-opacity:1" />
+                                    <stop offset="100%" style="stop-color:#38bccb;stop-opacity:1" />
+                                </linearGradient>
+                            </defs>
+
+                            <!-- Connection lines -->
+                            <line x1="30" y1="12" x2="30" y2="24" stroke="url(#cleanGrad)" stroke-width="2"
+                                stroke-linecap="round" />
+                            <line x1="45" y1="18" x2="37" y2="26" stroke="url(#cleanGrad)" stroke-width="2"
+                                stroke-linecap="round" />
+                            <line x1="45" y1="42" x2="37" y2="34" stroke="url(#cleanGrad)" stroke-width="2"
+                                stroke-linecap="round" />
+                            <line x1="30" y1="48" x2="30" y2="36" stroke="url(#cleanGrad)" stroke-width="2"
+                                stroke-linecap="round" />
+                            <line x1="15" y1="42" x2="23" y2="34" stroke="url(#cleanGrad)" stroke-width="2"
+                                stroke-linecap="round" />
+                            <line x1="15" y1="18" x2="23" y2="26" stroke="url(#cleanGrad)" stroke-width="2"
+                                stroke-linecap="round" />
+
+                            <!-- Outer nodes -->
+                            <circle cx="30" cy="12" r="3.5" fill="#1797a6" />
+                            <circle cx="45" cy="18" r="3.5" fill="#1797a6" />
+                            <circle cx="45" cy="42" r="3.5" fill="#1797a6" />
+                            <circle cx="30" cy="48" r="3.5" fill="#1797a6" />
+                            <circle cx="15" cy="42" r="3.5" fill="#1797a6" />
+                            <circle cx="15" cy="18" r="3.5" fill="#1797a6" />
+
+                            <!-- Central node with gradient and white highlight -->
+                            <circle cx="30" cy="30" r="5" fill="url(#cleanGrad)" />
+                            <circle cx="30" cy="30" r="2.5" fill="white" opacity="0.4" />
+                        </svg>
+                        <span
+                            class="font-extrabold text-2xl tracking-tight text-[#1f3038] dark:text-[#eef4f6] leading-none relative -top-0.5">MockMate</span>
+                    </a>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <!-- Dark Mode Toggle (Left of Profile/Auth) -->
+                    <button
+                        class="dark-mode-toggle p-2 rounded-full hover:bg-[#ecf0f2] dark:hover:bg-[#1e2d34] transition text-[#1f3038] dark:text-[#eef4f6]"
+                        id="darkModeToggle" title="Toggle Theme">
+                        <i class="fas fa-sun text-sm"></i>
+                    </button>
+
+                    <div class="w-px h-6 bg-[#d7e0e4] dark:bg-[#293c44] mx-2"></div>
+
+                    {% if session.user_id %}
+                    <!-- User Profile Dropdown (Far Right) -->
+                    <div class="relative group z-50">
+                        <!-- Profile Icon Button -->
+                        <button
+                            class="w-10 h-10 rounded-full flex items-center justify-center bg-[#0d7480] dark:bg-[#38bccb] text-white dark:text-[#0f181c] font-bold text-sm hover:opacity-90 transition relative overflow-hidden"
+                            title="User Menu">
+                            <span class="relative z-0 font-extrabold text-lg">{{ session.user_name[0:1] }}</span>
+                            {% if user_avatar_url %}
+                            <img src="{{ user_avatar_url }}"
+                                class="absolute inset-0 w-full h-full object-cover z-10 transition-opacity duration-300"
+                                alt="">
+                            {% endif %}
+                        </button>
+
+                        <!-- Dropdown Menu -->
+                        <div id="userDropdown"
+                            class="absolute right-0 mt-3 w-72 rounded-xl shadow-xl border border-[#d7e0e4] dark:border-[#293c44] bg-white dark:bg-[#172328] opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 transform origin-top-right scale-95 group-hover:scale-100 overflow-hidden">
+
+                            <!-- User Info Header -->
+                            <div
+                                class="px-6 py-5 bg-[#ecf0f2] dark:bg-[#0f181c] border-b border-[#d7e0e4] dark:border-[#293c44]">
+                                <div class="flex items-center gap-3 mb-1">
+                                    <div class="text-[#1f3038] dark:text-[#eef4f6] font-bold text-base tracking-tight">{{ session.user_name }}
+                                    </div>
+                                    <span
+                                        class="px-2 py-0.5 rounded text-[10px] font-bold bg-[#0d7480]/15 text-[#0d7480] dark:bg-[#38bccb]/20 dark:text-[#38bccb] border border-[#0d7480]/25 dark:border-[#38bccb]/30">PRO</span>
+                                </div>
+                                <div class="text-xs text-[#5d6b72] dark:text-[#9cb0b8] font-medium truncate">{{ session.user_email }}</div>
+                            </div>
+
+                            <!-- Menu Items -->
+                            <div class="p-2">
+                                <a href="{{ url_for('interview_history') }}"
+                                    class="group flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-[#1f3038] dark:text-[#eef4f6] hover:bg-[#ecf0f2] dark:hover:bg-white/5 transition-all duration-200">
+                                    <div
+                                        class="w-8 h-8 rounded-lg bg-[#0d7480]/10 dark:bg-[#38bccb]/15 flex items-center justify-center group-hover:bg-[#0d7480]/20 dark:group-hover:bg-[#38bccb]/25 transition-colors">
+                                        <i class="fas fa-history text-[#0d7480] dark:text-[#38bccb] text-xs"></i>
+                                    </div>
+                                    <span>History</span>
+                                </a>
+
+                                <a href="{{ url_for('test_setup') }}"
+                                    class="group flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-[#1f3038] dark:text-[#eef4f6] hover:bg-[#ecf0f2] dark:hover:bg-white/5 transition-all duration-200">
+                                    <div
+                                        class="w-8 h-8 rounded-lg bg-emerald-500/10 flex items-center justify-center group-hover:bg-emerald-500/20 transition-colors">
+                                        <i class="fas fa-play text-emerald-600 dark:text-emerald-400 text-xs"></i>
+                                    </div>
+                                    <span>New Session</span>
+                                </a>
+
+                                <a href="{{ url_for('settings') }}"
+                                    class="group flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-[#1f3038] dark:text-[#eef4f6] hover:bg-[#ecf0f2] dark:hover:bg-white/5 transition-all duration-200">
+                                    <div
+                                        class="w-8 h-8 rounded-lg bg-cyan-500/10 flex items-center justify-center group-hover:bg-cyan-500/20 transition-colors">
+                                        <i class="fas fa-cog text-cyan-600 dark:text-cyan-400 text-xs"></i>
+                                    </div>
+                                    <span>Settings</span>
+                                </a>
+
+                                <a href="{{ url_for('resume_analyzer') }}"
+                                    class="group flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-[#1f3038] dark:text-[#eef4f6] hover:bg-[#ecf0f2] dark:hover:bg-white/5 transition-all duration-200">
+                                    <div
+                                        class="w-8 h-8 rounded-lg bg-amber-500/10 flex items-center justify-center group-hover:bg-amber-500/20 transition-colors">
+                                        <i class="fas fa-file-alt text-amber-600 dark:text-amber-400 text-xs"></i>
+                                    </div>
+                                    <span>Resume Analyzer</span>
+                                </a>
+
+                                <a href="{{ url_for('ai_coach') }}"
+                                    class="group flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-[#1f3038] dark:text-[#eef4f6] hover:bg-[#ecf0f2] dark:hover:bg-white/5 transition-all duration-200">
+                                    <div
+                                        class="w-8 h-8 rounded-lg bg-[#0d7480]/10 dark:bg-[#38bccb]/15 flex items-center justify-center group-hover:bg-[#0d7480]/20 dark:group-hover:bg-[#38bccb]/25 transition-colors">
+                                        <i class="fas fa-comments text-[#0d7480] dark:text-[#38bccb] text-xs"></i>
+                                    </div>
+                                    <span>AI Career Coach</span>
+                                </a>
+
+                                <div class="my-2 border-t border-[#d7e0e4] dark:border-[#293c44] mx-2"></div>
+
+                                <a href="{{ url_for('logout') }}"
+                                    class="group flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-all duration-200">
+                                    <div
+                                        class="w-8 h-8 rounded-lg bg-rose-500/10 flex items-center justify-center group-hover:bg-rose-500/20 transition-colors">
+                                        <i
+                                            class="fas fa-sign-out-alt text-rose-500 group-hover:text-rose-400 text-xs"></i>
+                                    </div>
+                                    <span>Logout</span>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                    {% else %}
+                    <a href="{{ url_for('login') }}"
+                        class="text-sm font-bold text-[#1f3038] dark:text-[#eef4f6] hover:text-[#0d7480] dark:hover:text-[#38bccb] transition">Sign
+                        in</a>
+                    <a href="{{ url_for('signup') }}"
+                        class="px-5 py-2.5 rounded-xl bg-[#0d7480] dark:bg-[#38bccb] text-white dark:text-[#0f181c] font-bold text-sm hover:opacity-90 transition">
+                        Get Started
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Dashboard Toggle Button (Bookmark Style) -->
+    {% if request.endpoint in ['dashboard', 'ai_coach'] %}
+    <div id="navbarToggleBtn" onclick="toggleNavbar()"
+        class="fixed top-0 right-10 z-[60] cursor-pointer group transition-transform duration-300 ease-out">
+        <div class="relative w-8 h-11 bg-[#1f3038] dark:bg-[#38bccb] flex flex-col items-center justify-end pb-3 hover:h-14 transition-all duration-300"
+            style="clip-path: polygon(0% 0%, 100% 0%, 100% 100%, 50% 82%, 0% 100%);">
+            <i
+                class="fas fa-bars text-white dark:text-[#0f181c] text-[10px] group-hover:scale-110 transition-transform duration-200"></i>
+        </div>
+    </div>
+    {% endif %}
+    {% endif %}
+
+
+
+    <!-- Main Content -->
+    <main>
+        {% block content %}{% endblock %}
+    </main>
+
+    <script>
+        // Auto-hide flash messages after 5 seconds
+        setTimeout(() => {
+            const alerts = document.querySelectorAll('.alert');
+            alerts.forEach(alert => alert.remove());
+        }, 5000);
+
+        // Unified Theme Sync (Light Frost & Teal <-> Dark Ocean Slate)
+        const darkModeToggle = document.getElementById('darkModeToggle');
+        const html = document.documentElement;
+
+        function updateToggleButton() {
+            if (!darkModeToggle) return;
+            if (html.classList.contains('dark')) {
+                darkModeToggle.innerHTML = '<i class="fas fa-moon" style="color: #eef4f6;"></i>';
+            } else {
+                darkModeToggle.innerHTML = '<i class="fas fa-sun" style="color: #1f3038;"></i>';
+            }
+        }
+
+        window.applyMockMateTheme = function (isDark) {
+            html.classList.toggle('dark', Boolean(isDark));
+            try { localStorage.setItem('darkMode', String(Boolean(isDark))); } catch (e) {}
+            updateToggleButton();
+            const dashCb = document.getElementById('dashboardDarkModeToggle');
+            if (dashCb) dashCb.checked = Boolean(isDark);
+            const setCb = document.getElementById('settingsDarkModeToggle');
+            if (setCb) setCb.checked = Boolean(isDark);
+            window.dispatchEvent(new CustomEvent('mockmate:theme', { detail: { isDark: Boolean(isDark) } }));
+        };
+
+        const isDarkMode = localStorage.getItem('darkMode') !== 'false';
+        window.applyMockMateTheme(isDarkMode);
+
+        if (darkModeToggle) {
+            darkModeToggle.addEventListener('click', () => {
+                window.applyMockMateTheme(!html.classList.contains('dark'));
+            });
+        }
+
+        // Navbar Logic
+        const navbar = document.getElementById('navbar');
+        const toggleBtnIcon = document.querySelector('#navbarToggleBtn i');
+        const isDashboardOrCoach = "{{ request.endpoint }}" === 'dashboard' || "{{ request.endpoint }}" === 'ai_coach';
+
+        // If on dashboard or coach, manual toggle only. Else, scroll behavior.
+        if (isDashboardOrCoach) {
+            function toggleNavbar() {
+                navbar.classList.toggle('nav-hidden');
+
+                // Toggle Icon
+                if (navbar.classList.contains('nav-hidden')) {
+                    toggleBtnIcon.classList.remove('fa-times');
+                    toggleBtnIcon.classList.add('fa-bars');
+                } else {
+                    toggleBtnIcon.classList.remove('fa-bars');
+                    toggleBtnIcon.classList.add('fa-times');
+                }
+            }
+
+            // Hide Toggle Button on Scroll logic
+            let lastScrollTopDashboard = 0;
+            const toggleBtn = document.getElementById('navbarToggleBtn');
+
+            window.addEventListener('scroll', () => {
+                let currentScroll = window.pageYOffset || document.documentElement.scrollTop;
+
+                // Auto-hide toggle button AND navbar when scrolling down, show when up
+                if (currentScroll > lastScrollTopDashboard && currentScroll > 50) {
+                    // Scroll Down -> Hide Navbar & Button
+                    navbar.classList.add('nav-hidden');
+                    toggleBtn.classList.add('-translate-y-full');
+
+                    // Reset icon state since navbar is now hidden
+                    toggleBtnIcon.classList.remove('fa-times');
+                    toggleBtnIcon.classList.add('fa-bars');
+                } else {
+                    // Scroll Up -> Show Button
+                    toggleBtn.classList.remove('-translate-y-full');
+                }
+                lastScrollTopDashboard = currentScroll <= 0 ? 0 : currentScroll;
+            });
+        } else {
+            // Standard Scroll Behavior for non-dashboard pages
+            let lastScrollTop = 0;
+            window.addEventListener('scroll', () => {
+                let currentScroll = window.pageYOffset || document.documentElement.scrollTop;
+                if (!navbar) return;
+
+                if (currentScroll > lastScrollTop && currentScroll > 100) {
+                    navbar.classList.add('nav-hidden');
+                } else {
+                    navbar.classList.remove('nav-hidden');
+                }
+                lastScrollTop = currentScroll <= 0 ? 0 : currentScroll;
+            });
+        }
+
+        // Toggle Recent Sessions section
+        function toggleRecentSessions(event) {
+            event.preventDefault();
+            event.stopPropagation();
+            const sessionsList = document.getElementById('recentSessionsList');
+            const chevron = document.getElementById('sessionsChevron');
+
+            if (sessionsList.style.maxHeight === '0px' || sessionsList.style.maxHeight === '') {
+                sessionsList.style.maxHeight = 'auto';
+                chevron.style.transform = 'rotate(180deg)';
+            } else {
+                sessionsList.style.maxHeight = '0px';
+                chevron.style.transform = 'rotate(0deg)';
+            }
+        }
+
+        // Password Toggle Function (Global)
+        function togglePassword() {
+            const passwordInput = document.getElementById('passwordInput');
+            const eyeIcon = document.getElementById('eyeIcon');
+
+            if (passwordInput.type === 'password') {
+                passwordInput.type = 'text';
+                eyeIcon.classList.remove('fa-eye');
+                eyeIcon.classList.add('fa-eye-slash');
+            } else {
+                passwordInput.type = 'password';
+                eyeIcon.classList.remove('fa-eye-slash');
+                eyeIcon.classList.add('fa-eye');
+            }
+        }
+    </script>
+
+    <!-- Include Terms Modal -->
+    {% include 'terms_modal.html' %}
+</body>
+
+</html>

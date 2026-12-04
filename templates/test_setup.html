@@ -1,0 +1,322 @@
+{% extends "base.html" %}
+
+{% block title %}Test Setup - AI Interview Assistant{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-page py-12 transition-colors duration-300 relative overflow-hidden">
+    <!-- Galaxy Background Effect -->
+    <div class="hidden dark:block absolute inset-0 pointer-events-none overflow-hidden">
+        <div
+            class="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-primary-500/10 rounded-full blur-[100px] animate-pulse-slow">
+        </div>
+        <div
+            class="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-primary-500/10 rounded-full blur-[100px] animate-pulse-slow delay-1000">
+        </div>
+    </div>
+
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+        <div class="text-center mb-12">
+            <h1
+                class="text-5xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-primary-600 to-primary-500 dark:from-primary-400 dark:to-primary-300 mb-4 animate-fade-in">
+                Start Your AI Diagnostic
+            </h1>
+            <p class="text-xl text-[#5d6b72] dark:text-[#9cb0b8] max-w-2xl mx-auto">
+                Upload your resume to initialize the neural network. Our AI will craft a personalized behavioral
+                assessment based on your profile.
+            </p>
+        </div>
+
+        <!-- Steps Indicator (Modern) -->
+        <div class="mb-16">
+            <div class="flex items-center justify-center max-w-3xl mx-auto">
+                <div class="flex flex-col items-center relative z-10">
+                    <div
+                        class="w-14 h-14 bg-gradient-to-br from-primary-600 to-primary-500 text-white rounded-2xl flex items-center justify-center shadow-lg shadow-primary-500/30 transform scale-110">
+                        <i class="fas fa-file-upload text-xl"></i>
+                    </div>
+                    <span class="mt-3 text-sm font-bold text-[#0d7480] dark:text-[#38bccb]">Upload</span>
+                </div>
+                <div class="flex-1 h-1 bg-[#d7e0e4] dark:bg-[#293c44] mx-4 rounded-full relative overflow-hidden">
+                    <div class="absolute inset-0 bg-gradient-to-r from-primary-500 to-transparent w-1/2 animate-shimmer">
+                    </div>
+                </div>
+                <div class="flex flex-col items-center opacity-70">
+                    <div
+                        class="w-12 h-12 bg-[#ecf0f2] dark:bg-[#1e2d34] text-[#5d6b72] dark:text-[#9cb0b8] rounded-2xl flex items-center justify-center border border-[#d7e0e4] dark:border-[#293c44]">
+                        <i class="fas fa-video text-lg"></i>
+                    </div>
+                    <span class="mt-3 text-sm font-medium text-[#5d6b72] dark:text-[#9cb0b8]">Interview</span>
+                </div>
+                <div class="flex-1 h-1 bg-[#d7e0e4] dark:bg-[#293c44] mx-4 rounded-full"></div>
+                <div class="flex flex-col items-center opacity-70">
+                    <div
+                        class="w-12 h-12 bg-[#ecf0f2] dark:bg-[#1e2d34] text-[#5d6b72] dark:text-[#9cb0b8] rounded-2xl flex items-center justify-center border border-[#d7e0e4] dark:border-[#293c44]">
+                        <i class="fas fa-chart-pie text-lg"></i>
+                    </div>
+                    <span class="mt-3 text-sm font-medium text-[#5d6b72] dark:text-[#9cb0b8]">Analysis</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid lg:grid-cols-2 gap-8 items-start">
+
+            <!-- LEFT COLUMN: RULES & GUIDELINES -->
+            <div
+                class="glass-card bg-white/60 dark:bg-slate-900/60 backdrop-blur-xl rounded-2xl border border-slate-200/50 dark:border-slate-700/50 p-8 shadow-2xl">
+                <div class="flex items-center gap-3 mb-6">
+                    <div class="w-10 h-10 rounded-lg bg-red-500/10 flex items-center justify-center">
+                        <i class="fas fa-shield-alt text-red-500 dark:text-red-400 text-xl"></i>
+                    </div>
+                    <h2 class="text-2xl font-bold text-slate-900 dark:text-white">Interview Protocols</h2>
+                </div>
+
+                <div class="space-y-6">
+                    <!-- Rule 1: Negative Marking -->
+                    <div
+                        class="p-4 rounded-xl bg-white/50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 hover:border-red-500/30 transition-colors">
+                        <h3 class="flex items-center text-lg font-semibold text-red-600 dark:text-red-300 mb-2">
+                            <i class="fas fa-exclamation-triangle mr-2"></i> Negative Marking
+                        </h3>
+                        <p class="text-slate-600 dark:text-slate-400 text-sm leading-relaxed">
+                            <strong class="text-slate-800 dark:text-white">Warnings affect your score.</strong> Avoid
+                            gaze aversion, fidgeting, or leaving the frame.
+                            <br>
+                            You have a <strong class="text-primary-600 dark:text-primary-400">10-second grace
+                                period</strong> before warnings trigger.
+                            <br>
+                            <span class="text-red-500 dark:text-red-400 text-xs mt-1 block">• 3 Free Warnings, then -1
+                                point each
+                        </p>
+                    </div>
+
+                    <!-- Rule 2: Scoring Logic -->
+                    <div
+                        class="p-4 rounded-xl bg-white/50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 hover:border-primary-500/30 transition-colors">
+                        <h3 class="flex items-center text-lg font-semibold text-primary-600 dark:text-primary-300 mb-2">
+                            <i class="fas fa-brain mr-2"></i> Evaluation Criteria
+                        </h3>
+                        <div class="grid grid-cols-2 gap-2 text-sm">
+                            <div
+                                class="bg-primary-50/50 dark:bg-slate-900/50 p-2 rounded text-slate-600 dark:text-slate-400 border border-primary-100 dark:border-slate-700">
+                                <span class="block text-xs uppercase tracking-wider text-slate-500">Fluency</span>
+                                <span class="text-slate-900 dark:text-white font-medium">Speech Rate</span>
+                            </div>
+                            <div
+                                class="bg-primary-50/50 dark:bg-slate-900/50 p-2 rounded text-slate-600 dark:text-slate-400 border border-primary-100 dark:border-slate-700">
+                                <span class="block text-xs uppercase tracking-wider text-slate-500">Emotion</span>
+                                <span class="text-slate-900 dark:text-white font-medium">Facial Analysis</span>
+                            </div>
+                            <div
+                                class="bg-primary-50/50 dark:bg-slate-900/50 p-2 rounded text-slate-600 dark:text-slate-400 border border-primary-100 dark:border-slate-700">
+                                <span class="block text-xs uppercase tracking-wider text-slate-500">Content</span>
+                                <span class="text-slate-900 dark:text-white font-medium">Relevance</span>
+                            </div>
+                            <div
+                                class="bg-primary-50/50 dark:bg-slate-900/50 p-2 rounded text-slate-600 dark:text-slate-400 border border-primary-100 dark:border-slate-700">
+                                <span class="block text-xs uppercase tracking-wider text-slate-500">Focus</span>
+                                <span class="text-slate-900 dark:text-white font-medium">Eye Contact</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Rule 3: Session Timing -->
+                    <div
+                        class="p-4 rounded-xl bg-white/50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 hover:border-green-500/30 transition-colors">
+                        <h3 class="flex items-center text-lg font-semibold text-green-600 dark:text-green-300 mb-2">
+                            <i class="fas fa-stopwatch mr-2"></i> Session Protocol
+                        </h3>
+                        <ul class="text-sm text-slate-600 dark:text-slate-400 space-y-2">
+                            <li class="flex items-start">
+                                <i class="fas fa-check text-green-500/50 mt-1 mr-2"></i>
+                                <span>Questions appear automatically.</span>
+                            </li>
+                            <li class="flex items-start">
+                                <i class="fas fa-check text-green-500/50 mt-1 mr-2"></i>
+                                <span>Session begins <strong>after 1st question</strong> is displayed.</span>
+                            </li>
+                            <li class="flex items-start">
+                                <i class="fas fa-check text-green-500/50 mt-1 mr-2"></i>
+                                <span>Click "Start Recording" to begin your answer.</span>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RIGHT COLUMN: UPLOAD -->
+            <div
+                class="glass-card bg-white/60 dark:bg-slate-900/60 backdrop-blur-xl rounded-2xl border border-slate-200/50 dark:border-slate-700/50 p-8 shadow-2xl flex flex-col h-full">
+                <div class="text-center mb-8">
+                    <div
+                        class="w-16 h-16 mx-auto bg-primary-500/10 rounded-2xl flex items-center justify-center mb-4 border border-primary-500/20 shadow-lg shadow-primary-500/10">
+                        <i class="fas fa-cloud-upload-alt text-3xl text-primary-600 dark:text-primary-400"></i>
+                    </div>
+                    <h2 class="text-2xl font-bold text-slate-900 dark:text-white mb-2">Deploy Resume</h2>
+                    <p class="text-slate-600 dark:text-slate-400 text-sm">Upload PDF/DOCX to generate custom questions
+                    </p>
+                </div>
+
+                <form action="{{ url_for('upload_resume') }}" method="POST" enctype="multipart/form-data"
+                    class="flex-1 flex flex-col">
+                    <div class="relative group flex-1">
+                        <input type="file" name="resume" id="resume" accept=".pdf,.doc,.docx" class="hidden"
+                            onchange="updateFileName(this)">
+                        <label for="resume"
+                            class="flex flex-col items-center justify-center w-full h-full min-h-[250px] border-2 border-dashed border-slate-300 dark:border-slate-600 rounded-2xl cursor-pointer bg-slate-50/50 dark:bg-slate-800/30 hover:bg-slate-100/50 dark:hover:bg-slate-800/50 hover:border-primary-500 transition-all duration-300 group-hover:shadow-[0_0_30px_rgba(13,116,128,0.14)]">
+
+                            <div
+                                class="w-20 h-20 bg-slate-100 dark:bg-slate-700/50 rounded-full flex items-center justify-center mb-4 group-hover:scale-110 transition-transform duration-300">
+                                <i
+                                    class="fas fa-file-invoice text-3xl text-slate-400 group-hover:text-primary-500 dark:group-hover:text-primary-400 transition-colors"></i>
+                            </div>
+
+                            <p
+                                class="mb-2 text-lg font-semibold text-slate-700 dark:text-slate-300 group-hover:text-primary-600 dark:group-hover:text-white transition-colors">
+                                Click to Upload</p>
+                            <p class="text-xs text-slate-500 uppercase tracking-widest">or Drag & Drop</p>
+                            <div
+                                class="mt-4 px-3 py-1 bg-slate-200/50 dark:bg-slate-700/50 rounded-full text-xs text-slate-500 dark:text-slate-400 border border-slate-300 dark:border-slate-600">
+                                Max 16MB • PDF/DOCX</div>
+                        </label>
+                    </div>
+
+                    <div id="filePreview" class="mt-6 hidden animate-fade-in-up">
+                        <div
+                            class="flex items-center gap-4 p-4 bg-primary-50 dark:bg-primary-500/10 border border-primary-200 dark:border-primary-500/20 rounded-xl">
+                            <div
+                                class="w-10 h-10 bg-primary-100 dark:bg-primary-500/20 rounded-lg flex items-center justify-center">
+                                <i class="fas fa-check text-primary-600 dark:text-primary-400"></i>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <p class="text-sm font-medium text-slate-900 dark:text-white truncate"
+                                    id="fileNameDisplay">resume.pdf</p>
+                                <p class="text-xs text-primary-600 dark:text-primary-300">Ready for analysis</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="submit"
+                        class="mt-6 w-full group relative overflow-hidden bg-gradient-to-r from-primary-600 to-primary-500 text-white py-4 px-6 rounded-xl font-bold shadow-xl hover:shadow-primary-500/25 transition-all duration-300 transform hover:-translate-y-1">
+                        <div
+                            class="absolute inset-0 w-full h-full bg-white/20 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-700 skew-x-12">
+                        </div>
+                        <span class="relative flex items-center justify-center gap-2">
+                            Initialize System <i
+                                class="fas fa-arrow-right group-hover:translate-x-1 transition-transform"></i>
+                        </span>
+                    </button>
+
+                    <p class="text-center mt-4 text-xs text-slate-500">
+                        <i class="fas fa-lock mr-1"></i> Data processed locally & securely
+                    </p>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toastContainer" class="fixed top-6 right-6 z-50 space-y-3 pointer-events-none"></div>
+
+    <script>
+        function updateFileName(input) {
+            const filePreview = document.getElementById('filePreview');
+            const fileNameDisplay = document.getElementById('fileNameDisplay');
+
+            if (input.files.length > 0) {
+                fileNameDisplay.textContent = input.files[0].name;
+                filePreview.classList.remove('hidden');
+            } else {
+                filePreview.classList.add('hidden');
+            }
+        }
+
+        // Show styled toast notification
+        function showToast(message, type = 'error') {
+            const container = document.getElementById('toastContainer');
+
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto transform transition-all duration-500 ease-out translate-x-full opacity-0 
+            bg-white dark:bg-[#172328] rounded-xl shadow-2xl border border-[#d7e0e4] dark:border-[#293c44] border-l-4 
+            ${type === 'error' ? 'border-l-red-500' : 'border-l-[#0d7480] dark:border-l-[#38bccb]'} 
+            p-4 min-w-[340px] flex items-center gap-4`;
+
+            toast.innerHTML = `
+                <div class="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 
+                    ${type === 'error' ? 'bg-red-500/10' : 'bg-[#0d7480]/10 dark:bg-[#38bccb]/15'}">
+                    <i class="fas ${type === 'error' ? 'fa-ban text-red-500' : 'fa-check text-[#0d7480] dark:text-[#38bccb]'}"></i>
+                </div>
+                <div class="flex-1">
+                    <h4 class="font-bold text-[#1f3038] dark:text-[#eef4f6] text-sm">
+                        ${type === 'error' ? 'Access Denied' : 'System Ready'}
+                    </h4>
+                    <p class="text-xs text-[#5d6b72] dark:text-[#9cb0b8] mt-0.5">${message}</p>
+                </div>
+                <button onclick="this.parentElement.remove()" class="text-[#5d6b72] dark:text-[#9cb0b8] hover:text-[#1f3038] dark:hover:text-white transition-colors">
+                    <i class="fas fa-times"></i>
+                </button>
+            `;
+
+            container.appendChild(toast);
+
+            // Animate in
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-x-full', 'opacity-0');
+            });
+
+            // Auto remove
+            setTimeout(() => {
+                toast.classList.add('translate-x-full', 'opacity-0');
+                setTimeout(() => toast.remove(), 500);
+            }, 4000);
+        }
+
+        // Validate resume upload
+        window.addEventListener('DOMContentLoaded', function () {
+            document.querySelector('form').addEventListener('submit', function (e) {
+                const resumeInput = document.getElementById('resume');
+                if (!resumeInput.files || resumeInput.files.length === 0) {
+                    e.preventDefault();
+                    showToast('Initiating sequence requires resume file.', 'error');
+                    return false;
+                }
+            });
+        });
+    </script>
+
+    <style>
+        @keyframes shimmer {
+            0% {
+                transform: translateX(-100%);
+            }
+
+            100% {
+                transform: translateX(200%);
+            }
+        }
+
+        .animate-shimmer {
+            animation: shimmer 2s infinite linear;
+        }
+
+        .animate-pulse-slow {
+            animation: pulse 6s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+
+        .animate-fade-in-up {
+            animation: fadeInUp 0.5s ease-out;
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+</div>
+{% endblock %}

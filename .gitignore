@@ -1,0 +1,42 @@
+# Environment variables & secrets
+.env
+.env.*
+!.env.example
+
+# Local SQLite databases & user data
+instance/
+*.db
+*.sqlite
+*.sqlite3
+
+# Runtime uploads, sessions, avatars, logs
+sessions/
+uploads/
+**/uploads/
+**/sessions/
+**/src/static/uploads/
+*.log
+
+# Vendored dependencies & large PyTorch model weights
+**/src/libs/
+*.pth
+*.pt
+*.safetensors
+*.bin
+
+# Python caches & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+venv/
+.venv/
+env/
+
+# Tooling & OS files
+.taste-skill/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

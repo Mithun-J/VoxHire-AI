@@ -1,0 +1,433 @@
+{% extends "base.html" %}
+
+{% block title %}Resume Analyzer – MockMate AI{% endblock %}
+
+{% block head %}
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+{% endblock %}
+
+{% block content %}
+<style>
+    /* Neo-Glass Design System */
+    :root {
+        --glass-border-light: #d7e0e4;
+        --glass-bg-light: #ffffff;
+        --glass-shadow-light: 0 2px 8px rgba(15, 24, 28, 0.05);
+
+        --glass-border-dark: #293c44;
+        --glass-bg-dark: #172328;
+        --glass-shadow-dark: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    body {
+        font-family: 'Schibsted Grotesk', sans-serif;
+        background: #f7f9fa;
+        overflow-x: hidden;
+    }
+
+    .dark body {
+        background: #0f181c;
+    }
+
+    .neo-card {
+        background: var(--glass-bg-light);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border: 1px solid var(--glass-border-light);
+        box-shadow: var(--glass-shadow-light);
+        border-radius: 24px;
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .dark .neo-card {
+        background: var(--glass-bg-dark);
+        border: 1px solid var(--glass-border-dark);
+        box-shadow: var(--glass-shadow-dark);
+    }
+
+    .upload-zone {
+        border: 2px dashed #b5c3ca;
+        background: #f7f9fa;
+        transition: all 0.3s ease;
+    }
+
+    .dark .upload-zone {
+        border: 2px dashed #293c44;
+        background: #1e2d34;
+    }
+
+    .upload-zone:hover, .upload-zone.dragover {
+        border-color: #0d7480;
+        background: rgba(13, 116, 128, 0.06);
+    }
+
+    .dark .upload-zone:hover, .dark .upload-zone.dragover {
+        border-color: #38bccb;
+        background: rgba(56, 188, 203, 0.12);
+    }
+</style>
+
+<div class="dashboard-container relative min-h-screen">
+    <!-- Main Content Area (Matches Dashboard Layout) -->
+    <div class="main-content pl-8 pr-8 py-12 md:pl-20  max-w-6xl mx-auto mt-16">
+        
+        <!-- Header -->
+        <div class="header mb-10 text-center md:text-left">
+            <h1 class="text-4xl md:text-5xl font-extrabold text-slate-900 dark:text-white tracking-tight mb-2">
+                Resume <span class="bg-gradient-to-r from-primary-600 to-primary-500 bg-clip-text text-transparent">Analyzer</span>
+            </h1>
+            <p class="text-slate-500 dark:text-slate-400 text-lg">Upload your resume and get AI-powered feedback instantly.</p>
+        </div>
+
+        {% if error_message %}
+        <div class="neo-card p-4 mb-8 border-l-4 border-rose-500 bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400 font-medium">
+            <i class="fas fa-exclamation-circle mr-2"></i> {{ error_message }}
+        </div>
+        {% endif %}
+        <!-- Content Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            
+            <!-- Left Column: Upload Section (hidden when results exist) -->
+            {% if not analysis_result %}
+            <div class="lg:col-span-1">
+                <div class="neo-card p-6 h-full flex flex-col">
+                    <h2 class="text-xl font-bold text-slate-800 dark:text-white mb-6 flex items-center gap-2">
+                        <i class="fas fa-cloud-upload-alt text-primary-500"></i> Upload Resume
+                    </h2>
+                    
+                    <form action="{{ url_for('resume_analyzer') }}" method="POST" enctype="multipart/form-data" class="flex-grow flex flex-col" id="uploadForm">
+                        <div class="upload-zone rounded-xl flex-grow flex flex-col items-center justify-center p-8 text-center cursor-pointer relative" id="dropZone">
+                            <input type="file" name="resume" id="resume" accept=".pdf" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
+                            
+                            <div class="w-16 h-16 rounded-full bg-primary-50 dark:bg-primary-500/10 flex items-center justify-center mb-4 text-primary-500 dark:text-primary-400">
+                                <i class="fas fa-file-pdf text-2xl"></i>
+                            </div>
+                            
+                            <p class="font-bold text-slate-700 dark:text-slate-300 mb-1" id="fileNameDisplay">Drag &amp; drop your PDF here</p>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">or click to browse files</p>
+                        </div>
+
+                        <button type="submit" id="analyzeBtn" class="mt-6 w-full py-4 rounded-xl bg-[#0d7480] dark:bg-[#38bccb] hover:opacity-90 text-white dark:text-[#0f181c] font-bold text-lg shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                            <i class="fas fa-magic"></i> Analyze Resume
+                        </button>
+                    </form>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Results Column: full-width when results exist, 2/3 otherwise -->
+            <div class="{% if analysis_result %}lg:col-span-3{% else %}lg:col-span-2{% endif %}">
+                {% if analysis_result %}
+                <div class="mb-6">
+                    <a href="{{ url_for('resume_analyzer') }}" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 dark:bg-primary-500 dark:hover:bg-primary-600">
+                        <i class="fas fa-arrow-left mr-2"></i> Start New Analysis
+                    </a>
+                </div>
+                <div class="neo-card p-8 ">
+                    <div class="flex items-center justify-between mb-8 border-b border-slate-200 dark:border-white/10 pb-6">
+                        <div>
+                            <h2 class="text-2xl font-black text-slate-800 dark:text-white">Analysis Results</h2>
+                            <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Here is how to improve your resume.</p>
+                        </div>
+                        <div class="text-center">
+                            <div class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Overall Score</div>
+                            <div class="text-4xl font-black {% if analysis_result.overall_score >= 80 %}text-emerald-500{% elif analysis_result.overall_score >= 60 %}text-amber-500{% else %}text-rose-500{% endif %}">
+                                {{ analysis_result.overall_score }}<span class="text-xl text-slate-400 font-medium">/100</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
+                        <!-- Strengths -->
+                        <div>
+                            <h3 class="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-white mb-4">
+                                <div class="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 flex items-center justify-center text-emerald-500">
+                                    <i class="fas fa-arrow-up"></i>
+                                </div>
+                                Key Strengths
+                            </h3>
+                            <ul class="space-y-3">
+                                {% for strength in analysis_result.key_strengths %}
+                                <li class="flex items-start gap-3">
+                                    <i class="fas fa-check-circle text-emerald-500 mt-1 text-sm"></i>
+                                    <span class="text-slate-600 dark:text-slate-300">{{ strength }}</span>
+                                </li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+
+                        <!-- Weaknesses -->
+                        <div>
+                            <h3 class="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-white mb-4">
+                                <div class="w-8 h-8 rounded-lg bg-rose-50 dark:bg-rose-500/10 flex items-center justify-center text-rose-500">
+                                    <i class="fas fa-tools"></i>
+                                </div>
+                                Areas for Improvement
+                            </h3>
+                            <ul class="space-y-3">
+                                {% for weakness in analysis_result.areas_for_improvement %}
+                                <li class="flex items-start gap-3">
+                                    <i class="fas fa-exclamation-circle text-rose-500 mt-1 text-sm"></i>
+                                    <span class="text-slate-600 dark:text-slate-300">{{ weakness }}</span>
+                                </li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- Suggested Keywords Grid -->
+                    <div class="mb-8">
+                        <h3 class="text-sm font-bold text-slate-400 uppercase tracking-wider mb-3">Suggested Keywords to Add</h3>
+                        <div class="flex flex-wrap gap-2">
+                            {% for keyword in analysis_result.suggested_keywords %}
+                            <span class="px-3 py-1.5 rounded-lg text-sm font-semibold bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-400 border border-primary-100 dark:border-primary-500/20">
+                                {{ keyword }}
+                            </span>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <!-- Improved Summary -->
+                    <div class="p-6 rounded-2xl bg-gradient-to-br from-slate-50 to-primary-50/50 dark:from-slate-800/50 dark:to-primary-900/20 border border-slate-200 dark:border-primary-500/20 relative overflow-hidden mb-8">
+                        <div class="absolute top-0 right-0 w-32 h-32 bg-primary-500/5 rounded-full blur-3xl"></div>
+                        <h3 class="text-sm font-bold text-slate-400 uppercase tracking-wider mb-3 flex items-center gap-2">
+                            <i class="fas fa-magic text-primary-400"></i> AI Suggested Professional Summary
+                        </h3>
+                        <p class="text-slate-700 dark:text-slate-300 italic leading-relaxed text-sm">
+                            "{{ analysis_result.improved_summary }}"
+                        </p>
+                    </div>
+
+                    <!-- ========== ATS FRIENDLINESS ========== -->
+                    {% if analysis_result.ats_score is defined %}
+                    <div class="mb-8">
+                        <h3 class="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-white mb-4">
+                            <div class="w-8 h-8 rounded-lg {% if analysis_result.ats_score >= 75 %}bg-emerald-50 dark:bg-emerald-500/10 text-emerald-500{% elif analysis_result.ats_score >= 50 %}bg-amber-50 dark:bg-amber-500/10 text-amber-500{% else %}bg-rose-50 dark:bg-rose-500/10 text-rose-500{% endif %} flex items-center justify-center">
+                                <i class="fas fa-robot text-sm"></i>
+                            </div>
+                            ATS Friendliness
+                        </h3>
+                        <div class="p-5 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5">
+                            <!-- Score bar -->
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-sm font-semibold {% if analysis_result.ats_score >= 75 %}text-emerald-500{% elif analysis_result.ats_score >= 50 %}text-amber-500{% else %}text-rose-500{% endif %}">
+                                    {{ analysis_result.ats_verdict or 'ATS Score' }}
+                                </span>
+                                <span class="text-2xl font-black {% if analysis_result.ats_score >= 75 %}text-emerald-500{% elif analysis_result.ats_score >= 50 %}text-amber-500{% else %}text-rose-500{% endif %}">
+                                    {{ analysis_result.ats_score }}<span class="text-sm text-slate-400 font-medium">/100</span>
+                                </span>
+                            </div>
+                            <div class="w-full h-2.5 rounded-full bg-slate-200 dark:bg-white/10 mb-5 overflow-hidden">
+                                {% set ats_bar_color = 'bg-emerald-500' if analysis_result.ats_score >= 75 else ('bg-amber-500' if analysis_result.ats_score >= 50 else 'bg-rose-500') %}
+                                <div class="h-full rounded-full transition-all duration-1000 {{ ats_bar_color }}" data-width="{{ analysis_result.ats_score }}"></div>
+                            </div>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <!-- ATS Issues -->
+                                {% if analysis_result.ats_issues %}
+                                <div>
+                                    <p class="text-xs font-bold text-rose-500 uppercase tracking-wider mb-2">⚠ Issues Found</p>
+                                    <ul class="space-y-1.5">
+                                        {% for issue in analysis_result.ats_issues %}
+                                        <li class="text-xs text-slate-600 dark:text-slate-400 flex items-start gap-1.5">
+                                            <i class="fas fa-times-circle text-rose-400 mt-0.5"></i> {{ issue }}
+                                        </li>
+                                        {% endfor %}
+                                    </ul>
+                                </div>
+                                {% endif %}
+                                <!-- ATS Tips -->
+                                {% if analysis_result.ats_tips %}
+                                <div>
+                                    <p class="text-xs font-bold text-emerald-500 uppercase tracking-wider mb-2">✓ How to Fix</p>
+                                    <ul class="space-y-1.5">
+                                        {% for tip in analysis_result.ats_tips %}
+                                        <li class="text-xs text-slate-600 dark:text-slate-400 flex items-start gap-1.5">
+                                            <i class="fas fa-check-circle text-emerald-400 mt-0.5"></i> {{ tip }}
+                                        </li>
+                                        {% endfor %}
+                                    </ul>
+                                </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    <!-- ========== JOB ROLE MATCHES ========== -->
+                    {% if analysis_result.job_matches %}
+                    <div class="mb-8">
+                        <h3 class="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-white mb-4">
+                            <div class="w-8 h-8 rounded-lg bg-primary-50 dark:bg-primary-500/10 flex items-center justify-center text-primary-500">
+                                <i class="fas fa-briefcase text-sm"></i>
+                            </div>
+                            Best Job Role Matches
+                        </h3>
+                        <div class="space-y-3">
+                            {% for job in analysis_result.job_matches %}
+                            <div class="p-4 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5">
+                                <div class="flex items-center justify-between mb-1.5">
+                                    <span class="font-semibold text-slate-800 dark:text-white text-sm">{{ job.role }}</span>
+                                    <span class="text-sm font-bold {% if job.match_percent >= 80 %}text-emerald-500{% elif job.match_percent >= 65 %}text-amber-500{% else %}text-slate-400{% endif %}">
+                                        {{ job.match_percent }}%
+                                    </span>
+                                </div>
+                                <div class="w-full h-1.5 rounded-full bg-slate-200 dark:bg-white/10 mb-2 overflow-hidden">
+                                    {% set job_bar_color = 'bg-emerald-500' if job.match_percent >= 80 else ('bg-amber-500' if job.match_percent >= 65 else 'bg-slate-400') %}
+                                    <div class="h-full rounded-full {{ job_bar_color }}" data-width="{{ job.match_percent }}"></div>
+                                </div>
+                                <p class="text-xs text-slate-500 dark:text-slate-400">{{ job.reason }}</p>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    <!-- ========== WHERE TO APPLY ========== -->
+                    {% if analysis_result.locations_to_apply %}
+                    <div class="mb-2">
+                        <h3 class="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-white mb-4">
+                            <div class="w-8 h-8 rounded-lg bg-primary-50 dark:bg-primary-500/10 flex items-center justify-center text-primary-500">
+                                <i class="fas fa-map-marker-alt text-sm"></i>
+                            </div>
+                            Where to Apply
+                        </h3>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            {% for loc in analysis_result.locations_to_apply %}
+                            <div class="p-4 rounded-xl border border-primary-100 dark:border-primary-500/20 bg-primary-50/50 dark:bg-primary-500/5 flex items-start gap-3">
+                                <div class="w-8 h-8 rounded-lg bg-primary-100 dark:bg-primary-500/10 flex items-center justify-center text-primary-500 shrink-0">
+                                    <i class="fas fa-city text-xs"></i>
+                                </div>
+                                <div>
+                                    <p class="font-bold text-slate-800 dark:text-white text-sm">{{ loc.city }}</p>
+                                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{{ loc.reason }}</p>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endif %}
+
+                </div>
+                {% else %}
+                <div class="h-full flex flex-col items-center justify-center p-12 text-center rounded-2xl border-2 border-dashed border-slate-300 dark:border-white/10 bg-slate-50 dark:bg-white/5">
+                    <div class="w-24 h-24 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center mb-6 text-slate-500 dark:text-slate-400 border border-slate-300 dark:border-white/10">
+                        <i class="fas fa-robot text-4xl"></i>
+                    </div>
+                    <h3 class="text-2xl font-bold text-slate-700 dark:text-white mb-2">Awaiting Resume</h3>
+                    <p class="text-slate-500 dark:text-slate-400 max-w-sm mx-auto">Upload your PDF resume on the left to uncover actionable insights and boost your chances of getting hired.</p>
+                </div>
+                {% endif %}
+            </div>
+
+        </div>
+    </div>
+</div>
+<!-- Demo disclaimer -->
+<p class="text-center text-[10px] text-slate-400 dark:text-slate-600 italic pb-4 mt-1 font-light tracking-wide">
+    ✦ Resume analysis is part of a demo &mdash; future implementations will include deeper ATS engine integration and real-time job market data.
+</p>
+
+<!-- Loading Overlay -->
+<div id="loadingOverlay" class="fixed inset-0 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm z-[100] hidden items-center justify-center">
+    <div class="text-center">
+        <div class="relative w-24 h-24 mx-auto mb-6">
+            <!-- Spinner Animation -->
+            <div class="absolute inset-0 border-4 border-slate-200 dark:border-slate-700 rounded-full"></div>
+            <div class="absolute inset-0 border-4 border-primary-500 rounded-full border-t-transparent animate-spin"></div>
+            <div class="absolute inset-0 flex items-center justify-center">
+                <i class="fas fa-brain text-2xl text-primary-500 pulse"></i>
+            </div>
+        </div>
+        <h3 class="text-2xl font-black text-slate-800 dark:text-white mb-2">Analyzing Resume...</h3>
+        <p class="text-slate-500 font-medium pulse-slow">Our AI is reviewing your experience.</p>
+    </div>
+</div>
+
+<style>
+    @keyframes pulse {
+        0%, 100% { transform: scale(1); opacity: 1; }
+        50% { transform: scale(1.1); opacity: 0.8; }
+    }
+    .pulse { animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+    .pulse-slow { animation: pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+</style>
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        // Apply data-width as inline style for progress bars (avoids IDE CSS linter false positives)
+        document.querySelectorAll('[data-width]').forEach(el => {
+            el.style.width = el.dataset.width + '%';
+        });
+
+        const fileInput = document.getElementById('resume');
+        const dropZone = document.getElementById('dropZone');
+        const fileNameDisplay = document.getElementById('fileNameDisplay');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        const uploadForm = document.getElementById('uploadForm');
+        const loadingOverlay = document.getElementById('loadingOverlay');
+
+        // Handle File Selection
+        fileInput.addEventListener('change', (e) => {
+            handleFiles(e.target.files);
+        });
+
+        // Drag and Drop Effects
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+            dropZone.addEventListener(eventName, preventDefaults, false);
+        });
+
+        function preventDefaults(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropZone.addEventListener(eventName, () => {
+                dropZone.classList.add('dragover');
+            }, false);
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropZone.addEventListener(eventName, () => {
+                dropZone.classList.remove('dragover');
+            }, false);
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            const dt = e.dataTransfer;
+            const files = dt.files;
+            fileInput.files = files; // Assign files to input
+            handleFiles(files);
+        }, false);
+
+        function handleFiles(files) {
+            if (files.length > 0) {
+                const file = files[0];
+                if (file.type === 'application/pdf' || file.name.endsWith('.pdf')) {
+                    fileNameDisplay.textContent = file.name;
+                    fileNameDisplay.classList.add('text-primary-600', 'dark:text-primary-400');
+                    analyzeBtn.disabled = false;
+                    
+                    // Add success icon indicator
+                    const iconBox = dropZone.querySelector('.rounded-full');
+                    iconBox.classList.remove('bg-primary-50', 'dark:bg-primary-500/10', 'text-primary-500');
+                    iconBox.classList.add('bg-emerald-50', 'dark:bg-emerald-500/10', 'text-emerald-500');
+                    iconBox.innerHTML = '<i class="fas fa-check text-2xl"></i>';
+                } else {
+                    fileNameDisplay.textContent = 'Please select a PDF file';
+                    fileNameDisplay.classList.add('text-rose-500');
+                    analyzeBtn.disabled = true;
+                }
+            }
+        }
+
+        // Show Loading Overlay on Submit
+        uploadForm.addEventListener('submit', (e) => {
+            if (!analyzeBtn.disabled) {
+                loadingOverlay.classList.remove('hidden');
+                loadingOverlay.classList.add('flex');
+            }
+        });
+    });
+</script>
+{% endblock %}

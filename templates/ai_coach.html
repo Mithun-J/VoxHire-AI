@@ -1,0 +1,471 @@
+{% extends "base.html" %}
+
+{% block title %}AI Career Coach - MockMate AI{% endblock %}
+
+{% block head %}
+<!-- Marked.js for markdown parsing -->
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<style>
+    /* Add specific dark mode styles for markdown content */
+    .markdown-content * {
+        color: inherit;
+    }
+
+    .markdown-content h1,
+    .markdown-content h2,
+    .markdown-content h3 {
+        margin-top: 1rem;
+        margin-bottom: 0.5rem;
+        font-weight: 700;
+    }
+
+    .markdown-content p {
+        margin-bottom: 0.75rem;
+        line-height: 1.6;
+    }
+
+    .markdown-content ul,
+    .markdown-content ol {
+        margin-bottom: 1rem;
+        padding-left: 1.5rem;
+    }
+
+    .markdown-content ul {
+        list-style-type: disc;
+    }
+
+    .markdown-content ol {
+        list-style-type: decimal;
+    }
+
+    .markdown-content li {
+        margin-bottom: 0.25rem;
+    }
+
+    .markdown-content pre {
+        background-color: rgba(0, 0, 0, 0.1);
+        padding: 1rem;
+        border-radius: 0.5rem;
+        overflow-x: auto;
+        margin-bottom: 1rem;
+    }
+
+    .dark .markdown-content pre {
+        background-color: rgba(0, 0, 0, 0.3);
+    }
+
+    .markdown-content code {
+        background-color: rgba(0, 0, 0, 0.05);
+        padding: 0.1rem 0.3rem;
+        border-radius: 0.25rem;
+        font-family: monospace;
+    }
+
+    .dark .markdown-content code {
+        background-color: rgba(255, 255, 255, 0.1);
+    }
+
+    .markdown-content pre code {
+        background-color: transparent;
+        padding: 0;
+    }
+
+    .markdown-content blockquote {
+        border-left: 4px solid #cbd5e1;
+        padding-left: 1rem;
+        color: #64748b;
+        margin-bottom: 1rem;
+        font-style: italic;
+    }
+
+    .dark .markdown-content blockquote {
+        border-left-color: #475569;
+        color: #94a3b8;
+    }
+
+    .markdown-content a {
+        color: #0d7480;
+        text-decoration: underline;
+    }
+
+    .dark .markdown-content a {
+        color: #38bccb;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="dashboard-container">
+    <!-- Sidebar (Same as dashboard) -->
+    <div
+        class="fixed left-0 top-0 h-full w-64 bg-white dark:bg-[#172328] border-r border-[#d7e0e4] dark:border-[#293c44] flex flex-col z-40">
+        <!-- Logo -->
+        <div class="px-6 py-6 flex items-center gap-2">
+            <img src="{{ url_for('static', filename='images/app_icon.png') }}" alt="Logo"
+                class="w-16 h-16 object-contain">
+            <div
+                class="font-extrabold text-2xl tracking-tight text-[#1f3038] dark:text-[#eef4f6] leading-none relative -top-0.5">
+                MockMate AI</div>
+        </div>
+
+        <!-- Nav Items -->
+        <nav class="flex-1 px-4 space-y-2 overflow-y-auto">
+            <div class="px-4 py-2 text-xs font-bold text-[#5d6b72] dark:text-[#9cb0b8] uppercase tracking-wider mb-2">Menu</div>
+
+            <a href="{{ url_for('dashboard') if 'test_session_id' in session else '#' }}"
+                class="w-full flex items-center gap-4 px-4 py-3 rounded-xl text-[#1f3038] dark:text-[#eef4f6] hover:text-primary-600 dark:hover:text-primary-400 hover:bg-[#ecf0f2] dark:hover:bg-white/5 transition-all group">
+                <div
+                    class="w-8 h-8 rounded-lg bg-primary-50 dark:bg-primary-500/15 flex items-center justify-center text-primary-600 dark:text-primary-400 group-hover:bg-primary-600 group-hover:text-white transition-all">
+                    <i class="fas fa-chart-pie"></i>
+                </div>
+                <span class="font-medium">Insights</span>
+            </a>
+
+            <a href="{{ url_for('interview_history') }}"
+                class="w-full flex items-center gap-4 px-4 py-3 rounded-xl text-[#1f3038] dark:text-[#eef4f6] hover:text-cyan-700 dark:hover:text-cyan-400 hover:bg-[#ecf0f2] dark:hover:bg-white/5 transition-all group">
+                <div
+                    class="w-8 h-8 rounded-lg bg-cyan-50 dark:bg-cyan-500/15 flex items-center justify-center text-cyan-600 dark:text-cyan-400 group-hover:bg-cyan-600 group-hover:text-white transition-all">
+                    <i class="fas fa-history"></i>
+                </div>
+                <span class="font-medium">History</span>
+            </a>
+
+            <div class="border-t border-[#d7e0e4] dark:border-[#293c44] my-4"></div>
+
+            <div class="px-4 py-2 text-xs font-bold text-[#5d6b72] dark:text-[#9cb0b8] uppercase tracking-wider mb-2">Actions</div>
+
+            <a href="{{ url_for('ai_coach') }}"
+                class="w-full flex items-center gap-4 px-4 py-3 rounded-xl bg-primary-50 text-primary-700 dark:bg-primary-500/15 dark:text-primary-300 font-bold transition-all group">
+                <div
+                    class="w-8 h-8 rounded-lg bg-primary-100 dark:bg-primary-500/20 flex items-center justify-center text-primary-600 dark:text-primary-400 group-hover:bg-primary-600 group-hover:text-white transition-all shadow-sm">
+                    <i class="fas fa-user-astronaut"></i>
+                </div>
+                <span>AI Career Coach</span>
+            </a>
+
+            <a href="{{ url_for('test_setup') }}"
+                class="w-full flex items-center gap-4 px-4 py-3 rounded-xl text-[#1f3038] dark:text-[#eef4f6] hover:text-primary-600 dark:hover:text-primary-400 hover:bg-[#ecf0f2] dark:hover:bg-white/5 transition-all group">
+                <div
+                    class="w-8 h-8 rounded-lg bg-primary-50 dark:bg-primary-500/15 flex items-center justify-center text-primary-600 dark:text-primary-400 group-hover:bg-primary-600 group-hover:text-white transition-all">
+                    <i class="fas fa-play"></i>
+                </div>
+                <span class="font-medium">New Interview</span>
+            </a>
+        </nav>
+    </div>
+
+    <!-- Main Content Area -->
+    <div class="main-content pl-72 pr-8 py-8 h-screen flex flex-col">
+        <!-- Header -->
+        <div class="flex justify-between items-end mb-6 shrink-0">
+            <div>
+                <div class="text-sm font-bold text-[#0d7480] dark:text-[#38bccb] uppercase tracking-widest mb-1">
+                    Powered by Mistral AI
+                </div>
+                <h1
+                    class="text-4xl font-extrabold text-[#1f3038] dark:text-[#eef4f6] tracking-tight flex items-center gap-3">
+                    Career Coach <div
+                        class="h-3 w-3 bg-[#0d7480] dark:bg-[#38bccb] rounded-full animate-pulse ml-2">
+                    </div>
+                </h1>
+            </div>
+
+            <div class="flex items-center gap-4">
+                <!-- Session Context Selector -->
+                <div class="relative group">
+                    <select id="sessionSelect"
+                        class="appearance-none bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-sm font-medium rounded-xl px-4 py-2.5 pr-10 hover:border-emerald-500/50 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 transition-all cursor-pointer shadow-sm">
+                        <option value="general">General Guidance (Latest Resume)</option>
+                        {% if previous_sessions %}
+                        {% for session in previous_sessions %}
+                        <option value="{{ session.id }}">Interview on {{ session.date }}</option>
+                        {% endfor %}
+                        {% endif %}
+                    </select>
+                    <div
+                        class="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400 group-hover:text-emerald-500 transition-colors">
+                        <i class="fas fa-chevron-down text-xs"></i>
+                    </div>
+                </div>
+
+                <button id="clearChatBtn"
+                    class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-300 font-bold text-sm hover:bg-rose-50 dark:hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-rose-400 transition-all border border-slate-200 dark:border-white/10 flex items-center gap-2 group shadow-sm">
+                    <i class="fas fa-trash-alt group-hover:rotate-12 transition-transform"></i> Clear
+                </button>
+            </div>
+        </div>
+
+        <!-- Chat Container -->
+        <div class="flex-1 glass-card overflow-hidden flex flex-col relative dark:bg-slate-900/50">
+
+            <!-- Messages Area -->
+            <div id="chatMessages" class="flex-1 overflow-y-auto p-6 space-y-6 scroll-smooth">
+                <!-- Welcome Message dynamically added here if empty -->
+            </div>
+
+            <!-- Loading Indicator (Hidden by default) -->
+            <div id="typingIndicator" class="hidden px-6 py-2 pb-4 self-start">
+                <div
+                    class="bg-slate-100 dark:bg-slate-800 rounded-2xl rounded-bl-sm px-4 py-3 border border-slate-200 dark:border-slate-700 flex items-center gap-2 w-24">
+                    <div class="w-2 h-2 bg-emerald-500 rounded-full animate-bounce" style="animation-delay: 0ms"></div>
+                    <div class="w-2 h-2 bg-emerald-500 rounded-full animate-bounce" style="animation-delay: 150ms">
+                    </div>
+                    <div class="w-2 h-2 bg-emerald-500 rounded-full animate-bounce" style="animation-delay: 300ms">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Input Area -->
+            <div
+                class="p-4 border-t border-slate-200 dark:border-white/10 bg-white/50 dark:bg-slate-900/50 backdrop-blur-sm shrink-0">
+                <form id="chatForm" class="relative flex items-end gap-2 max-w-4xl mx-auto">
+                    <div
+                        class="flex-1 relative bg-white dark:bg-slate-800 rounded-2xl border border-slate-300 dark:border-slate-600 shadow-sm focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/20 transition-all overflow-hidden">
+                        <textarea id="userInput" rows="1"
+                            class="w-full max-h-32 bg-transparent text-slate-900 dark:text-white px-4 py-3 outline-none resize-none hide-scrollbar placeholder-slate-400 dark:placeholder-slate-500"
+                            placeholder="Ask for interview tips, resume advice, or career guidance..."
+                            style="min-height: 50px;"></textarea>
+                    </div>
+                    <button type="submit" id="sendBtn"
+                        class="h-[50px] w-[50px] rounded-full bg-[#0d7480] hover:bg-[#0b5d67] dark:bg-[#38bccb] dark:hover:bg-[#7ecbd5] text-white dark:text-[#0f181c] flex items-center justify-center shrink-0 shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed transform hover:scale-105 active:scale-95">
+                        <i class="fas fa-paper-plane text-sm ml-[-2px] mt-[1px]"></i>
+                    </button>
+                </form>
+            </div>
+        </div>
+        <!-- Demo disclaimer -->
+        <p class="text-center text-[10px] text-slate-400 dark:text-slate-600 italic mt-2 shrink-0 font-light tracking-wide">
+            ✦ These features are part of a demo — future implementations will include expanded AI coaching capabilities.
+        </p>
+    </div>
+</div>
+
+<style>
+    .hide-scrollbar::-webkit-scrollbar {
+        display: none;
+    }
+
+    .hide-scrollbar {
+        -ms-overflow-style: none;
+        scrollbar-width: none;
+    }
+
+    .msg-user {
+        animation: slideInRight 0.3s ease-out forwards;
+    }
+
+    .msg-ai {
+        animation: slideInLeft 0.3s ease-out forwards;
+    }
+
+    @keyframes slideInRight {
+        from {
+            opacity: 0;
+            transform: translateX(20px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateX(0);
+        }
+    }
+
+    @keyframes slideInLeft {
+        from {
+            opacity: 0;
+            transform: translateX(-20px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateX(0);
+        }
+    }
+</style>
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const chatForm = document.getElementById('chatForm');
+        const userInput = document.getElementById('userInput');
+        const chatMessages = document.getElementById('chatMessages');
+        const typingIndicator = document.getElementById('typingIndicator');
+        const sendBtn = document.getElementById('sendBtn');
+        const clearBtn = document.getElementById('clearChatBtn');
+        const sessionSelect = document.getElementById('sessionSelect');
+
+        let isLoading = false;
+
+        // Auto-resize textarea
+        userInput.addEventListener('input', function () {
+            this.style.height = 'auto';
+            this.style.height = (this.scrollHeight) + 'px';
+            if (this.value.trim() === '') {
+                this.style.height = '50px';
+            }
+        });
+
+        // Handle Enter key (Shift+Enter for new line)
+        userInput.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                chatForm.dispatchEvent(new Event('submit'));
+            }
+        });
+
+        // Load chat history
+        async function loadHistory() {
+            try {
+                const response = await fetch('/ai-coach/history');
+                const data = await response.json();
+
+                chatMessages.innerHTML = '';
+
+                if (data.messages && data.messages.length > 0) {
+                    data.messages.forEach(msg => {
+                        appendMessage(msg.content, msg.role);
+                    });
+                } else {
+                    // Show welcome message if empty
+                    showWelcomeMessage();
+                }
+
+                scrollToBottom();
+            } catch (err) {
+                console.error("Failed to load history", err);
+                showWelcomeMessage();
+            }
+        }
+
+        function showWelcomeMessage() {
+            const welcomeHtml = `
+                <div class="flex flex-col items-center justify-center h-full text-center opacity-80">
+                    <div class="w-20 h-20 bg-[#0d7480]/10 dark:bg-[#38bccb]/15 rounded-full flex items-center justify-center mb-4 border border-[#0d7480]/20 dark:border-[#38bccb]/25">
+                        <i class="fas fa-user-astronaut text-4xl text-[#0d7480] dark:text-[#38bccb]"></i>
+                    </div>
+                    <h3 class="text-xl font-bold text-[#1f3038] dark:text-[#eef4f6] mb-2">I am your AI Career Coach</h3>
+                    <p class="text-sm text-[#5d6b72] dark:text-[#9cb0b8] max-w-sm">Ask me about interview questions, resume improvements, or general career advice.</p>
+                </div>
+            `;
+            chatMessages.innerHTML = welcomeHtml;
+        }
+
+        // Add message to UI
+        function appendMessage(content, role) {
+            // Remove welcome message if present
+            if (chatMessages.innerHTML.includes('I am your AI Career Coach')) {
+                chatMessages.innerHTML = '';
+            }
+
+            const div = document.createElement('div');
+            const isUser = role === 'user';
+
+            div.className = `flex w-full mb-4 ${isUser ? 'justify-end msg-user' : 'justify-start msg-ai'}`;
+
+            const rawHtml = isUser ? escapeHTML(content) : marked.parse(content);
+
+            div.innerHTML = `
+                <div class="max-w-[80%] flex gap-3 ${isUser ? 'flex-row-reverse' : 'flex-row'}">
+                    <div class="shrink-0 w-8 h-8 rounded-full flex items-center justify-center shadow-sm 
+                        ${isUser ? 'bg-[#1f3038] dark:bg-[#2c3c44] text-white' : 'bg-[#0d7480] dark:bg-[#38bccb] text-white dark:text-[#0f181c]'}">
+                        ${isUser ? '<i class="fas fa-user text-xs"></i>' : '<i class="fas fa-user-astronaut text-xs"></i>'}
+                    </div>
+                    <div class="px-5 py-3 rounded-2xl shadow-sm text-[15px]
+                        ${isUser
+                    ? 'bg-[#0d7480] dark:bg-[#38bccb] text-white dark:text-[#0f181c] rounded-tr-sm'
+                    : 'bg-white dark:bg-[#1e2d34] border border-[#d7e0e4] dark:border-[#293c44] text-[#1f3038] dark:text-[#eef4f6] rounded-tl-sm markdown-content'}">
+                        ${!isUser ? rawHtml : `<div class="whitespace-pre-wrap">${rawHtml}</div>`}
+                    </div>
+                </div>
+            `;
+
+            chatMessages.appendChild(div);
+            scrollToBottom();
+        }
+
+        function scrollToBottom() {
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function escapeHTML(str) {
+            return str.replace(/[&<>'"]/g,
+                tag => ({
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    "'": '&#39;',
+                    '"': '&quot;'
+                }[tag])
+            );
+        }
+
+        // Handle submission
+        chatForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            if (isLoading) return;
+
+            const message = userInput.value.trim();
+            if (!message) return;
+
+            // UI setup for sending
+            isLoading = true;
+            appendMessage(message, 'user');
+            userInput.value = '';
+            userInput.style.height = '50px';
+            sendBtn.disabled = true;
+            typingIndicator.classList.remove('hidden');
+            scrollToBottom();
+
+            try {
+                const response = await fetch('/ai-coach/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        message: message,
+                        session_id: sessionSelect.value
+                    })
+                });
+
+                const data = await response.json();
+                typingIndicator.classList.add('hidden');
+
+                if (response.ok && data.message) {
+                    appendMessage(data.message, 'assistant');
+                } else {
+                    appendMessage('⚠️ Error: ' + (data.error || 'Failed to connect to AI Coach'), 'assistant');
+                }
+            } catch (err) {
+                console.error("Chat error", err);
+                typingIndicator.classList.add('hidden');
+                appendMessage('⚠️ Error: Could not connect to the server.', 'assistant');
+            } finally {
+                isLoading = false;
+                sendBtn.disabled = false;
+                userInput.focus();
+            }
+        });
+
+        // Clear chat
+        clearBtn.addEventListener('click', async () => {
+            if (!confirm('Are you sure you want to clear your chat history?')) return;
+
+            try {
+                const btnContent = clearBtn.innerHTML;
+                clearBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Clearing...';
+
+                await fetch('/ai-coach/clear', { method: 'POST' });
+
+                showWelcomeMessage();
+
+                clearBtn.innerHTML = btnContent;
+            } catch (err) {
+                console.error("Clear error", err);
+                alert("Failed to clear chat history");
+            }
+        });
+
+        // Init
+        loadHistory();
+    });
+</script>
+{% endblock %}

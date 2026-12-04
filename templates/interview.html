@@ -1,0 +1,1288 @@
+{% extends "base.html" %}
+
+{% block title %}MockMate – Your AI Interview Partner{% endblock %}
+
+{% block content %}
+
+<!-- Expose server-side questions as a global variable (rendered by Jinja) -->
+<script>
+  window.__INITIAL_QUESTIONS__ = JSON.parse('{{ test_session.questions|tojson|safe }}');
+  window.__SESSION_KEY__ = '{{ session_key|safe }}';
+</script>
+
+{% raw %}
+<!-- Taste Skill cool-white-slate (Frost & Deep Teal) React Workspace -->
+
+<!-- React + ReactDOM + Babel (in-browser JSX) -->
+<script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+<!-- MediaPipe (already used in your original template) -->
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
+
+<div id="ai-interview-root" class="min-h-screen"></div>
+
+<script type="text/babel">
+  const { useEffect, useRef, useState } = React;
+
+  /* ---------- Utility: Toasts (Neo-Glass) ---------- */
+  const Toast = ({ toast, onClose }) => {
+    useEffect(() => {
+      const t = setTimeout(onClose, 3600);
+      return () => clearTimeout(t);
+    }, []);
+
+    // Determine colors based on type
+    let borderColorClass = 'border-l-primary-500';
+    let iconClass = 'fa-info text-primary-500';
+    let iconBgClass = 'bg-primary-500/10';
+    let titleColor = 'text-primary-700 dark:text-primary-400';
+
+    if (toast.type === 'success') {
+      borderColorClass = 'border-l-emerald-500';
+      iconClass = 'fa-check text-emerald-500';
+      iconBgClass = 'bg-emerald-500/10';
+      titleColor = 'text-emerald-700 dark:text-emerald-400';
+    } else if (toast.type === 'error') {
+      borderColorClass = 'border-l-rose-500';
+      iconClass = 'fa-exclamation text-rose-500';
+      iconBgClass = 'bg-rose-500/10';
+      titleColor = 'text-rose-700 dark:text-rose-400';
+    } else if (toast.type === 'warning') {
+      borderColorClass = 'border-l-amber-500';
+      iconClass = 'fa-exclamation-triangle text-amber-500';
+      iconBgClass = 'bg-amber-500/10';
+      titleColor = 'text-amber-700 dark:text-amber-400';
+    }
+
+    return (
+      <div className={`pointer-events-auto animate-slide-up 
+              bg-white dark:bg-[#172328] border border-l-4 ${borderColorClass} border-[#d7e0e4] dark:border-[#293c44]
+              p-4 rounded-xl shadow-xl flex items-start gap-4 min-w-[320px] max-w-sm transition-all duration-300 transform hover:scale-[1.02]`}>
+
+        <div className={`mt-0.5 rounded-full p-1 ${iconBgClass}`}>
+          <i className={`fas ${iconClass} text-sm`}></i>
+        </div>
+
+        <div className="flex-1">
+          <div className={`font-bold text-sm ${titleColor}`}>{toast.title}</div>
+          <div className="text-sm font-medium text-[#5d6b72] dark:text-[#9cb0b8] mt-0.5 leading-snug">{toast.message}</div>
+        </div>
+      </div>
+    );
+  };
+
+  /* ---------- Utility: Modal (Neo-Glass) ---------- */
+  const ConfirmationModal = ({ isOpen, onConfirm, onCancel, title, message }) => {
+    if (!isOpen) return null;
+    return (
+      <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-md animate-fade-in p-4">
+        <div className="bg-white dark:bg-[#172328] border border-[#d7e0e4] dark:border-[#293c44] p-8 rounded-2xl shadow-2xl max-w-sm w-full flex flex-col items-center text-center" style={{boxShadow: '0 0 60px rgba(13,116,128,0.18)'}}>
+
+          {/* Icon */}
+          <div className="w-14 h-14 rounded-full bg-primary-500/10 border border-primary-500/30 flex items-center justify-center text-primary-600 dark:text-primary-400 mb-5 text-xl">
+            <i className="fas fa-power-off"></i>
+          </div>
+
+          <h3 className="text-xl font-bold text-[#1f3038] dark:text-[#eef4f6] mb-2">{title}</h3>
+          <p className="text-[#5d6b72] dark:text-[#9cb0b8] text-sm mb-7 leading-relaxed">{message}</p>
+
+          <div className="flex gap-3 w-full">
+            {/* Cancel - ghost */}
+            <button
+              onClick={onCancel}
+              className="flex-1 py-3 rounded-xl bg-[#ecf0f2] dark:bg-white/10 text-[#1f3038] dark:text-[#eef4f6] hover:opacity-90 transition font-semibold text-sm border border-[#d7e0e4] dark:border-[#293c44]"
+            >
+              Cancel
+            </button>
+            {/* Confirm - sleek dark red outline */}
+            <button
+              onClick={onConfirm}
+              className="flex-1 py-3 rounded-xl bg-red-500/10 text-red-400 font-bold text-sm border border-red-500/40 hover:bg-red-500/20 hover:border-red-500/70 hover:text-red-300 transition"
+            >
+              <i className="fas fa-power-off mr-1 text-xs"></i> End Session
+            </button>
+          </div>
+
+        </div>
+      </div>
+    );
+  };
+
+  /* ---------- App ---------- */
+  function AIInterviewApp() {
+    const initialQuestions = window.__INITIAL_QUESTIONS__ || [];
+    const [questions, setQuestions] = useState(initialQuestions);
+    const [currentIndex, setCurrentIndex] = useState(0);
+    const [answerMap, setAnswerMap] = useState({});
+    const [isRecording, setIsRecording] = useState(false);
+    const [interimTranscript, setInterimTranscript] = useState('');
+
+    const [timerSeconds, setTimerSeconds] = useState(0);
+    const [toasts, setToasts] = useState([]);
+    const [warningCount, setWarningCount] = useState(0);
+    const [alertHistory, setAlertHistory] = useState([]);
+    const [sessionStarted, setSessionStarted] = useState(false); // Track if session has actually started
+    const [faceState, setFaceState] = useState({
+      detected: false, eyeContact: false, head: 'center', expression: 'Neutral', confidence: 50, multiple: false
+    });
+    const [zoom, setZoom] = useState(1);
+    const [fps, setFps] = useState(0);
+    const [loadingAI, setLoadingAI] = useState(true);
+    const [skeletonLoading, setSkeletonLoading] = useState(true);
+    const [headerHidden, setHeaderHidden] = useState(false);
+    const [showConfirmModal, setShowConfirmModal] = useState(false);
+    const interviewStartTimeRef = useRef(null);
+
+    // Refs for MediaPipe / video / canvas
+    const videoRef = useRef(null);
+    const canvasRef = useRef(null);
+    const faceMeshRef = useRef(null);
+    const recognitionRef = useRef(null);
+    const sessionStartedRef = useRef(false); // Use ref to avoid closure issues
+
+    // Timer - only start when session has started
+    useEffect(() => {
+      if (!sessionStarted) return; // Don't start timer until session begins
+      const t = setInterval(() => setTimerSeconds(s => s + 1), 1000);
+      return () => clearInterval(t);
+    }, [sessionStarted]);
+
+    // Temporary skeleton loader sim
+    useEffect(() => {
+      const t = setTimeout(() => setSkeletonLoading(false), 800);
+      return () => clearTimeout(t);
+    }, []);
+
+    // FORCE DARK MODE for interview sessions
+    useEffect(() => {
+      document.documentElement.classList.add('dark');
+      localStorage.setItem('darkMode', 'true');
+    }, []);
+
+    // Navbar scroll behavior
+    useEffect(() => {
+      let lastScrollTop = 0;
+      const handleScroll = () => {
+        let currentScroll = window.pageYOffset || document.documentElement.scrollTop;
+
+        if (currentScroll > lastScrollTop && currentScroll > 10) {
+          // Scrolling DOWN
+          setHeaderHidden(true);
+        } else {
+          // Scrolling UP
+          setHeaderHidden(false);
+        }
+        lastScrollTop = currentScroll <= 0 ? 0 : currentScroll;
+      };
+
+      window.addEventListener('scroll', handleScroll);
+      return () => window.removeEventListener('scroll', handleScroll);
+    }, []);
+
+    /* ---------- Toast helpers ---------- */
+    function pushToast({ title = '', message = '', type = 'info', icon = 'ℹ️' }) {
+      const id = Math.random().toString(36).slice(2, 9);
+      setToasts(t => [...t, { id, title, message, type, icon }]);
+    }
+    function removeToastById(id) {
+      setToasts(t => t.filter(x => x.id !== id));
+    }
+
+    /* ---------- Speech Recognition & Audio Recording ---------- */
+    const [audioMap, setAudioMap] = useState({}); // Stores blobs: { [index]: blobUrl }
+    const mediaRecorderRef = useRef(null);
+    const audioChunksRef = useRef([]);
+
+    useEffect(() => {
+      setInterimTranscript('');
+      // Initialize Speech Recognition
+      if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+        const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const r = new Rec();
+        r.continuous = true;
+        r.interimResults = true;
+        r.lang = 'en-IN';
+
+        r.onresult = (event) => {
+          let interim = '';
+          let finalChunk = '';
+
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            const transcript = event.results[i][0].transcript;
+            if (event.results[i].isFinal) {
+              finalChunk += transcript + ' ';
+            } else {
+              interim += transcript;
+            }
+          }
+
+          // Update final text
+          if (finalChunk) {
+            setAnswerMap(prev => {
+              const current = prev[currentIndex] || '';
+              // Avoid double appending if logic misfires (simple check)
+              if (!current.endsWith(finalChunk.trim())) {
+                return { ...prev, [currentIndex]: current + finalChunk };
+              }
+              return prev;
+            });
+          }
+
+          // Update interim text for real-time feedback
+          setInterimTranscript(interim);
+        };
+
+        r.onerror = (e) => console.error('Speech error', e);
+        recognitionRef.current = r;
+      }
+    }, [currentIndex]);
+
+    async function toggleRecording() {
+      if (!isRecording) {
+        // START RECORDING
+        try {
+          // Mark session as started on first recording
+          if (!sessionStarted) {
+            setSessionStarted(true);
+            sessionStartedRef.current = true; // Update ref as well
+
+            // Call backend to mark start time explicitly
+            try {
+              fetch('/start-session', { method: 'POST' })
+                .then(r => r.json())
+                .then(data => {
+                  if (data.success) {
+                    console.log("Session started on backend at:", data.start_time);
+                  }
+                });
+            } catch (e) { console.error("Failed to start session on backend", e); }
+
+            interviewStartTimeRef.current = Date.now();
+            pushToast({ title: 'Session Started', message: 'Interview session has begun!', type: 'success', icon: '🎬' });
+          }
+
+          // 1. Start Speech Rec
+          if (recognitionRef.current) recognitionRef.current.start();
+
+          // 2. Start Audio Rec (MediaRecorder)
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          const mediaRecorder = new MediaRecorder(stream);
+          mediaRecorderRef.current = mediaRecorder;
+          audioChunksRef.current = [];
+
+          mediaRecorder.ondataavailable = (event) => {
+            if (event.data.size > 0) audioChunksRef.current.push(event.data);
+          };
+
+          mediaRecorder.onstop = () => {
+            const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/wav' });
+            const audioUrl = URL.createObjectURL(audioBlob);
+            setAudioMap(prev => ({ ...prev, [currentIndex]: audioUrl }));
+            stream.getTracks().forEach(track => track.stop()); // Stop mic
+          };
+
+          mediaRecorder.start();
+          setIsRecording(true);
+          pushToast({ title: 'Recording', message: 'Listening...', type: 'info', icon: '🎙️' });
+
+        } catch (e) {
+          console.error(e);
+          pushToast({ title: 'Error', message: 'Mic access failed', type: 'error', icon: '🚫' });
+        }
+      } else {
+        // STOP RECORDING
+        if (recognitionRef.current) recognitionRef.current.stop();
+        if (mediaRecorderRef.current) mediaRecorderRef.current.stop();
+        setIsRecording(false);
+        pushToast({ title: 'Stopped', message: 'Recording saved', type: 'success', icon: '✅' });
+      }
+    }
+
+    /* ---------- MediaPipe Face Mesh ---------- */
+    useEffect(() => {
+      let camera = null;
+      // Delay initializing to allow UI to mount
+      (async function initFaceMesh() {
+        const video = videoRef.current;
+        const canvas = canvasRef.current;
+        if (!video || !canvas || typeof window.FaceMesh === 'undefined') {
+          console.warn('MediaPipe not loaded yet');
+          return;
+        }
+
+        setLoadingAI(true);
+        const faceMesh = new window.FaceMesh({
+          locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`
+        });
+        faceMesh.setOptions({
+          maxNumFaces: 2,
+          refineLandmarks: true,
+          minDetectionConfidence: 0.5,
+          minTrackingConfidence: 0.5
+        });
+
+        faceMesh.onResults((results) => {
+          renderFaceResults(results);
+        });
+
+        faceMeshRef.current = faceMesh;
+
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: 'user' }, audio: true });
+          video.srcObject = stream;
+          await video.play();
+
+          // Adjust canvas size
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+
+          camera = new window.Camera(video, {
+            onFrame: async () => {
+              if (faceMeshRef.current) {
+                await faceMeshRef.current.send({ image: video });
+              }
+            },
+            width: video.videoWidth,
+            height: video.videoHeight
+          });
+          camera.start();
+          // Don't set interviewStartTimeRef here - it will be set when recording starts
+          setLoadingAI(false);
+          pushToast({ title: 'AI Active', message: 'Face detection initialized', type: 'success', icon: '🤖' });
+        } catch (err) {
+          console.error('Camera start error', err);
+          pushToast({ title: 'Camera Error', message: 'Allow camera access or refresh page', type: 'error', icon: '🚫' });
+          setLoadingAI(false);
+        }
+      })();
+
+      return () => {
+        // cleanup: stop camera tracks and close faceMesh
+        try {
+          const v = videoRef.current;
+          if (v && v.srcObject) {
+            v.srcObject.getTracks().forEach(t => t.stop());
+          }
+          if (faceMeshRef.current && faceMeshRef.current.close) faceMeshRef.current.close();
+        } catch (e) { }
+      };
+    }, []);
+
+    /* ---------- Face results renderer & simple heuristics ---------- */
+    const lastFpsTimeRef = useRef(Date.now());
+    const frameCounterRef = useRef(0);
+    function renderFaceResults(results) {
+      const canvas = canvasRef.current;
+      const video = videoRef.current;
+
+      // Keep canvas dimensions in sync with video source (not CSS display size)
+      if (video && (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight)) {
+        canvas.width = video.videoWidth || 640;
+        canvas.height = video.videoHeight || 480;
+      }
+
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      frameCounterRef.current++;
+      const now = Date.now();
+      if (now - lastFpsTimeRef.current >= 1000) {
+        setFps(frameCounterRef.current);
+        frameCounterRef.current = 0;
+        lastFpsTimeRef.current = now;
+      }
+
+      const faces = results.multiFaceLandmarks || [];
+      // draw simple landmarks
+      faces.forEach(landmarks => {
+        // draw a soft halo around face using bounding box of landmarks
+        let minX = 1, minY = 1, maxX = 0, maxY = 0;
+        landmarks.forEach(p => {
+          if (p.x < minX) minX = p.x;
+          if (p.y < minY) minY = p.y;
+          if (p.x > maxX) maxX = p.x;
+          if (p.y > maxY) maxY = p.y;
+        });
+        const x = minX * canvas.width, y = minY * canvas.height, w = (maxX - minX) * canvas.width, h = (maxY - minY) * canvas.height;
+        ctx.beginPath();
+        ctx.fillStyle = 'rgba(13,116,128,0.08)';
+        roundRect(ctx, x - 10, y - 10, w + 20, h + 20, 14, true, false);
+        ctx.strokeStyle = 'rgba(13,116,128,0.45)';
+        ctx.lineWidth = 2;
+        roundRect(ctx, x - 10, y - 10, w + 20, h + 20, 14, false, true);
+      });
+
+      ctx.restore();
+
+      // Quick behavior heuristics from first face (if any)
+      if (faces.length === 0) {
+        setFaceState(prev => ({ ...prev, detected: false, multiple: false }));
+        maybeTriggerWarning('no_face', 'Face not detected — please remain in frame');
+      } else {
+        const primary = faces[0];
+        setFaceState(prev => ({ ...prev, detected: true, multiple: faces.length > 1 }));
+        // Eye gaze heuristic (simple)
+        const isLookingAway = simpleGazeCheck(primary);
+        setFaceState(prev => ({ ...prev, eyeContact: !isLookingAway }));
+        if (isLookingAway) maybeTriggerWarning('looking_away', 'Please look at the camera');
+        // estimate expression by mouth ratio - changed Surprise to Happy
+        const exp = detectExpressionFromLandmarks(primary);
+        setFaceState(prev => ({ ...prev, expression: exp.label, confidence: Math.round(exp.confidence * 100) }));
+      }
+    }
+
+    // Round rect helper
+    function roundRect(ctx, x, y, w, h, r, fill, stroke) {
+      if (typeof r === 'undefined') r = 5;
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+      if (fill) ctx.fill();
+      if (stroke) ctx.stroke();
+    }
+
+    function simpleGazeCheck(landmarks) {
+      // quick heuristic using eye center vs nose tip
+      const leftEye = landmarks[33], rightEye = landmarks[263], noseTip = landmarks[1];
+      if (!leftEye || !rightEye || !noseTip) return false;
+      const eyeCenterX = (leftEye.x + rightEye.x) / 2;
+      const deviationX = Math.abs(eyeCenterX - noseTip.x);
+      const faceWidth = Math.abs(rightEye.x - leftEye.x);
+      return deviationX > faceWidth * 0.11;
+    }
+
+    function detectExpressionFromLandmarks(landmarks) {
+      // Improved emotion detection using multiple facial features
+      const mouthLeft = landmarks[61], mouthRight = landmarks[291];
+      const upperLip = landmarks[13], lowerLip = landmarks[14];
+      const leftEyebrow = landmarks[70], rightEyebrow = landmarks[300];
+      const leftEye = landmarks[33], rightEye = landmarks[263];
+      const noseTip = landmarks[1];
+
+      if (!mouthLeft || !mouthRight || !upperLip || !lowerLip) {
+        return { label: 'Neutral', confidence: 0.6 };
+      }
+
+      // Calculate mouth metrics
+      const mouthWidth = Math.abs(mouthRight.x - mouthLeft.x);
+      const mouthHeight = Math.abs(lowerLip.y - upperLip.y);
+      const mouthRatio = mouthHeight / (mouthWidth + 1e-6);
+
+      // Calculate eyebrow position (higher = raised, lower = furrowed)
+      const leftEyebrowHeight = leftEye && leftEyebrow ? (leftEye.y - leftEyebrow.y) : 0;
+      const rightEyebrowHeight = rightEye && rightEyebrow ? (rightEye.y - rightEyebrow.y) : 0;
+      const avgEyebrowHeight = (leftEyebrowHeight + rightEyebrowHeight) / 2;
+
+      // Normalize eyebrow height relative to face size
+      const faceHeight = Math.abs(landmarks[10].y - landmarks[152].y); // forehead to chin
+      const eyebrowRatio = avgEyebrowHeight / (faceHeight + 1e-6);
+
+      let label = 'Neutral', conf = 0.6;
+
+      // Happy: VERY wide smile + moderately raised eyebrows (not extreme to avoid panic)
+      if (mouthRatio > 0.25 && eyebrowRatio > 0.09 && eyebrowRatio < 0.11) {
+        label = 'Happy';
+        conf = Math.min(0.95, 0.7 + mouthRatio * 2);
+      }
+      // Nervous: Lowered brows (worried) OR raised brows (panic) - MORE SENSITIVE
+      else if (eyebrowRatio < 0.085 || eyebrowRatio > 0.11 || (mouthRatio < 0.12 && eyebrowRatio < 0.09)) {
+        label = 'Nervous';
+        conf = Math.min(0.9, 0.65 + Math.abs(0.085 - eyebrowRatio) * 8);
+      }
+      // Moderate smile without extreme eyebrow signals = Happy but lower confidence
+      else if (mouthRatio > 0.15 && eyebrowRatio > 0.06 && eyebrowRatio < 0.11) {
+        label = 'Happy';
+        conf = Math.min(0.8, 0.5 + mouthRatio * 1.5);
+      }
+      // Default to Neutral (BOOSTED - most common state)
+      else {
+        label = 'Neutral';
+        conf = 0.85; // Increased confidence for neutral
+      }
+
+      return { label, confidence: conf };
+    }
+
+    // ========================================================================
+    // NEW: HYBRID EMOTION DETECTION SYSTEM
+    // Added: 2026-01-24 for improved accuracy (80%+ target)
+    // Combines ResEmoteNet model + Gemini Vision LLM validation
+    // ========================================================================
+
+    const hybridEmotionRef = useRef({
+      lastModelCall: 0,
+      lastLLMCall: 0,
+      currentEmotion: 'Neutral',
+      modelConfidence: 0.5,
+      llmAgreementRate: 1.0,
+      callsInProgress: false
+    });
+
+    async function captureFrameAsBase64() {
+      // Capture current video frame as base64 image
+      const video = document.getElementById('userVideo');
+      if (!video || video.readyState !== 4) return null;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(video, 0, 0);
+
+      return canvas.toDataURL('image/jpeg', 0.8);
+    }
+
+    async function predictEmotionWithModel(imageData) {
+      // Call ResEmoteNet backend API
+      try {
+        const response = await fetch('/api/predict_emotion', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ image: imageData })
+        });
+
+        if (!response.ok) throw new Error('Model API failed');
+
+        const result = await response.json();
+        return result; // {emotion, confidence, source}
+      } catch (error) {
+        console.error('Model prediction error:', error);
+        return null;
+      }
+    }
+
+    async function validateEmotionWithLLM(imageData, currentEmotion) {
+      // Call Gemini Vision LLM backend API
+      try {
+        const response = await fetch('/api/validate_emotion_llm', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            image: imageData,
+            current_emotion: currentEmotion
+          })
+        });
+
+        if (!response.ok) throw new Error('LLM API failed');
+
+        const result = await response.json();
+        return result; // {emotion, confidence, reasoning, source, agrees_with_model}
+      } catch (error) {
+        console.error('LLM validation error:', error);
+        return null;
+      }
+    }
+
+    async function runHybridEmotionDetection() {
+      // Main hybrid detection logic
+      if (hybridEmotionRef.current.callsInProgress) return;
+
+      const now = Date.now();
+      const timeSinceModel = now - hybridEmotionRef.current.lastModelCall;
+      const timeSinceLLM = now - hybridEmotionRef.current.lastLLMCall;
+
+      // Run model prediction every 3 seconds
+      const shouldRunModel = timeSinceModel >= 3000;
+      // Run LLM validation every 5 seconds (faster validation)
+      const shouldRunLLM = timeSinceLLM >= 5000;
+
+      if (!shouldRunModel && !shouldRunLLM) return;
+
+      hybridEmotionRef.current.callsInProgress = true;
+
+      try {
+        const frameData = await captureFrameAsBase64();
+        if (!frameData) {
+          hybridEmotionRef.current.callsInProgress = false;
+          return;
+        }
+
+        let finalEmotion = hybridEmotionRef.current.currentEmotion;
+        let finalConfidence = hybridEmotionRef.current.modelConfidence;
+
+        // Run model prediction
+        if (shouldRunModel) {
+          const modelResult = await predictEmotionWithModel(frameData);
+          if (modelResult) {
+            finalEmotion = modelResult.emotion;
+            finalConfidence = modelResult.confidence;
+            hybridEmotionRef.current.lastModelCall = now;
+            hybridEmotionRef.current.currentEmotion = finalEmotion;
+            hybridEmotionRef.current.modelConfidence = finalConfidence;
+          }
+        }
+
+        // Run LLM validation (less frequent)
+        if (shouldRunLLM) {
+          const llmResult = await validateEmotionWithLLM(frameData, finalEmotion);
+          if (llmResult) {
+            hybridEmotionRef.current.lastLLMCall = now;
+
+            // Consensus logic: if LLM disagrees, trust LLM (more accurate)
+            if (llmResult.agrees_with_model === false) {
+              console.log(`LLM override: ${finalEmotion} → ${llmResult.emotion} (${llmResult.reasoning})`);
+              finalEmotion = llmResult.emotion;
+              finalConfidence = llmResult.confidence;
+              hybridEmotionRef.current.currentEmotion = finalEmotion;
+            }
+
+            // Track agreement rate for monitoring
+            if (llmResult.agrees_with_model !== null) {
+              const currentRate = hybridEmotionRef.current.llmAgreementRate;
+              hybridEmotionRef.current.llmAgreementRate = currentRate * 0.9 + (llmResult.agrees_with_model ? 0.1 : 0);
+            }
+          }
+        }
+
+        // Update emotion display (integrate with existing system)
+        // Log to console for debugging
+        console.log(`🎭 Hybrid Emotion: ${finalEmotion} (confidence: ${finalConfidence.toFixed(2)})`);
+
+        // Update the emotion state if available (this will show in the UI)
+        if (typeof setCurrentEmotion !== 'undefined') {
+          setCurrentEmotion(finalEmotion);
+        }
+
+      } catch (error) {
+        console.error('Hybrid emotion detection error:', error);
+      } finally {
+        hybridEmotionRef.current.callsInProgress = false;
+      }
+    }
+
+    // Start hybrid emotion detection when session starts
+    useEffect(() => {
+      if (!sessionStartedRef.current) return;
+
+      const hybridInterval = setInterval(runHybridEmotionDetection, 1000); // Check every second
+
+      return () => clearInterval(hybridInterval);
+    }, [sessionStartedRef.current]);
+
+    // ========================================================================
+    // END OF NEW HYBRID EMOTION DETECTION SYSTEM
+    // ========================================================================
+
+    /* ---------- Warning/backoff logic ---------- */
+    const lastWarnRef = useRef({});
+    function maybeTriggerWarning(key, message) {
+      // Don't trigger warnings if session hasn't started yet (use ref to avoid closure)
+      if (!sessionStartedRef.current) {
+        return;
+      }
+
+      // Skip warnings for first 10 seconds of interview (grace period for reading question)
+      if (interviewStartTimeRef.current && Date.now() - interviewStartTimeRef.current < 10000) {
+        return;
+      }
+
+      const now = Date.now();
+      const last = lastWarnRef.current[key] || 0;
+      if (now - last > 4500) {
+        lastWarnRef.current[key] = now;
+        setWarningCount(c => {
+          const nc = c + 1;
+          if (nc >= 3) pushToast({ title: 'Max Warnings', message: 'You have reached 3 warnings. Further warnings will reduce your score.', type: 'error', icon: '⚠️' });
+          return nc;
+        });
+
+        // Add to alert history
+        const timestamp = new Date().toLocaleTimeString();
+        setAlertHistory(prev => [{ message, timestamp, type: 'warning' }, ...prev].slice(0, 10));
+
+        // POST to server endpoint for logging
+        fetch('/add-warning', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: key }) }).catch(() => { });
+        pushAlert(message, 'warning');
+      }
+    }
+
+    // Small visual alerts panel push
+    function pushAlert(message, type = 'info') {
+      pushToast({ title: type === 'error' ? 'Error' : type === 'warning' ? 'Warning' : 'Info', message, type, icon: type === 'warning' ? '⚠️' : 'ℹ️' });
+    }
+
+    // Wrapper for adding alerts (used for multiple faces warning)
+    function addAlert(alertObj) {
+      const { title, message, type = 'warning' } = alertObj;
+      // Add to alert history
+      setAlertHistory(prev => [{ message: `${title}: ${message}`, timestamp: new Date().toLocaleTimeString(), type }, ...prev].slice(0, 10));
+      // Push toast notification
+      pushToast({ title, message, type, icon: type === 'warning' ? '⚠️' : 'ℹ️' });
+    }
+
+    /* ---------- Send webcam frame to backend model (FER) ---------- */
+    useEffect(() => {
+      const id = setInterval(() => {
+        sendFrameToModel();
+      }, 3000);
+      return () => clearInterval(id);
+    }, []);
+
+    async function sendFrameToModel() {
+      const video = videoRef.current;
+      if (!video || video.readyState < 2) return;
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const data = canvas.toDataURL('image/jpeg', 0.7);
+        const res = await fetch('/predict-expression', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ frame: data })
+        });
+        const json = await res.json();
+
+        // LOG TO CONSOLE FOR DEBUGGING - DISABLED
+        // console.log('🎭 Emotion API Response:', json);
+
+        if (json.warning) {
+          // Handle warnings (multiple faces or no face)
+          console.warn('⚠️ Warning:', json.warning);
+          console.log(`   Face count: ${json.num_faces ?? 0}`);
+          setFaceState(prev => ({
+            ...prev,
+            expression: 'Warning',
+            confidence: 0,
+            multiple: json.num_faces > 1
+          }));
+          addAlert({
+            title: 'Warning!',
+            message: json.warning,
+            type: 'warning'
+          });
+        } else if (json.emotion) {
+          // console.log(`✅ Emotion: ${json.emotion} | Confidence: ${json.confidence}% | Faces: ${json.num_faces}`);
+          setFaceState(prev => ({
+            ...prev,
+            expression: json.emotion,
+            confidence: json.confidence,
+            multiple: json.num_faces > 1
+          }));
+        }
+      } catch (err) {
+        // silently fail
+      }
+    }
+
+    /* ---------- Question navigation & answer saving ---------- */
+    function saveCurrentAnswer() {
+      const payload = { question_index: currentIndex, answer: answerMap[currentIndex] || '' };
+      fetch('/submit-answer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+        .then(r => r.json()).then(data => {
+          if (data.success) pushToast({ title: 'Saved', message: 'Answer saved', type: 'success', icon: '💾' });
+        }).catch(e => pushToast({ title: 'Save Error', message: 'Unable to save locally', type: 'error', icon: '❌' }));
+    }
+
+    function goNext() {
+      saveCurrentAnswer();
+      // Stop recording if active
+      if (isRecording) {
+        setIsRecording(false);
+      }
+      if (currentIndex < questions.length - 1) {
+        fetch('/next-question', { method: 'POST', headers: { 'Content-Type': 'application/json' } })
+          .then(r => r.json()).then(d => {
+            if (d.question) {
+              setCurrentIndex(d.current_question || currentIndex + 1);
+              setQuestions(q => { const arr = [...q]; arr[currentIndex + 1] = d.question; return arr; });
+            } else { setCurrentIndex(i => i + 1); }
+          }).catch(() => setCurrentIndex(i => Math.min(questions.length - 1, i + 1)));
+      }
+    }
+    function goPrev() {
+      saveCurrentAnswer();
+      if (currentIndex > 0) {
+        fetch('/prev-question', { method: 'POST', headers: { 'Content-Type': 'application/json' } })
+          .then(r => r.json()).then(d => {
+            if (d.question) {
+              setCurrentIndex(d.current_question || currentIndex - 1);
+            } else { setCurrentIndex(i => Math.max(0, i - 1)); }
+          }).catch(() => setCurrentIndex(i => Math.max(0, i - 1)));
+      }
+    }
+
+    function requestFinish() {
+      setShowConfirmModal(true);
+    }
+
+    async function confirmFinish() {
+      setShowConfirmModal(false);
+      console.log('🎬 confirmFinish() called');
+
+      // 0. IMMEDIATE STOP: Stop all recordings, camera, and timers
+      try {
+        if (isRecording) {
+          if (recognitionRef.current) recognitionRef.current.stop();
+          if (mediaRecorderRef.current) mediaRecorderRef.current.stop();
+          setIsRecording(false);
+        }
+
+        // Stop Camera and FaceMesh
+        const video = videoRef.current;
+        if (video && video.srcObject) {
+          video.srcObject.getTracks().forEach(track => track.stop());
+          video.srcObject = null;
+        }
+        if (faceMeshRef.current && faceMeshRef.current.close) {
+          await faceMeshRef.current.close();
+          faceMeshRef.current = null;
+        }
+
+        // Stop intervals (timer, hybrid emotion, FER)
+        // We need to clear these if they are stored in refs/vars. 
+        // Since they are inside useEffects, we can't easily clear them from here without Ref access.
+        // Ideally, we set a flag.
+        sessionStartedRef.current = false; // This stops warnings and new processing
+        setSessionStarted(false);
+
+        pushToast({ title: 'Session Ended', message: 'Camera and microphone disabled.', type: 'info', icon: '🛑' });
+      } catch (e) {
+        console.error("Error stopping media:", e);
+      }
+
+      // 1. Show Processing State
+      const loadingToastId = 'processing-finish';
+      // Create a full-screen modal/overlay for processing if possible, or just a persistent toast
+      // User wanted a "pop up page", let's use a full screen overlay approach using DOM
+      const overlay = document.createElement('div');
+      overlay.id = 'processing-overlay';
+      overlay.className = 'fixed inset-0 z-[200] bg-slate-900/90 backdrop-blur-md flex flex-col items-center justify-center animate-fade-in';
+      overlay.innerHTML = `
+        <div class="flex flex-col items-center p-8 bg-white/10 border border-white/20 rounded-2xl shadow-2xl max-w-md text-center">
+            <div class="w-16 h-16 mb-6 rounded-full border-4 border-t-primary-500 border-r-primary-500 border-b-primary-500 border-l-transparent animate-spin"></div>
+            <h2 class="text-2xl font-bold text-white mb-2">Analyzing Session</h2>
+            <p class="text-slate-300">Please wait while our AI grades your answers...</p>
+            <div id="processing-step" class="mt-4 text-sm font-mono text-primary-400">Saving final answer...</div>
+        </div>
+      `;
+      document.body.appendChild(overlay);
+
+      function updateStatus(text) {
+        const el = document.getElementById('processing-step');
+        if (el) el.textContent = text;
+      }
+
+      try {
+        // 2. Save the final answer cleanly
+        console.log('💾 Saving final answer...');
+        updateStatus('Saving final answer...');
+        // We manually call the fetch here to await it properly
+        const payload = { question_index: currentIndex, answer: answerMap[currentIndex] || '' };
+        await fetch('/submit-answer', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        console.log('✅ Final answer saved.');
+
+        // 3. Artificial Delay for AI Processing (User Requested 10s+)
+        console.log('⏳ Waiting for AI analysis...');
+        // Update toast to show progress
+        for (let i = 10; i > 0; i--) {
+          updateStatus(`Analyzing... (${i}s)`);
+          await new Promise(r => setTimeout(r, 1000));
+        }
+
+        // 4. Save Transcript
+        console.log('💾 Saving transcript...');
+        updateStatus('Generating transcript...');
+        await fetch('/save-transcript', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({})
+        });
+
+        // 5. Finish Test & Redirect
+        console.log('🚀 Finishing test...');
+        updateStatus('Finalizing results...');
+        const finishRes = await fetch('/finish-test', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({})
+        });
+
+        const finishData = await finishRes.json();
+
+        if (finishData.success && finishData.redirect) {
+          updateStatus('Redirecting...');
+          window.location.href = finishData.redirect;
+        } else {
+          throw new Error(finishData.error || 'Unknown error during finish');
+        }
+
+      } catch (err) {
+        console.error('❌ Error during finish process:', err);
+        if (document.getElementById('processing-overlay')) document.getElementById('processing-overlay').remove();
+        pushToast({ title: 'Error', message: 'Failed to finish session. Please try again.', type: 'error', icon: '❌' });
+      }
+    }
+
+    /* ---------- Zoom controls ---------- */
+    function incZoom() { setZoom(z => Math.min(3, +(z + 0.1).toFixed(1))); }
+    function decZoom() { setZoom(z => Math.max(1, +(z - 0.1).toFixed(1))); }
+    function onZoomChange(e) { setZoom(parseFloat(e.target.value)); }
+
+    /* ---------- Helpers ---------- */
+    function formatTime(s) {
+      const mm = Math.floor(s / 60).toString().padStart(2, '0');
+      const ss = (s % 60).toString().padStart(2, '0');
+      return `${mm}:${ss}`;
+    }
+
+    // Render
+    return (
+      <div className={`min-h-screen bg-[#f7f9fa] dark:bg-[#0f181c] text-[#1f3038] dark:text-[#eef4f6] font-sans text-sm transition-colors duration-300`}>
+        {/* Top header - FIXED POSITION */}
+        <div className={`fixed top-0 left-0 right-0 z-50 bg-white/95 dark:bg-[#172328]/95 backdrop-blur-lg border-b border-[#d7e0e4] dark:border-[#293c44] transition-transform duration-150 ease-in-out`} style={{ transform: headerHidden ? 'translateY(-100%)' : 'translateY(0)' }}>
+          <div className="max-w-7xl mx-auto px-6 py-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-5">
+                <div className="relative flex items-center justify-center w-14 h-14 rounded-2xl bg-[#ecf0f2] dark:bg-white/5 border border-[#d7e0e4] dark:border-[#293c44] overflow-hidden shadow-[0_0_24px_rgba(13,116,128,0.14)] group cursor-default">
+                  <div className="absolute inset-0 bg-gradient-to-br from-primary-400/30 to-primary-500/20 opacity-50 group-hover:opacity-100 transition-opacity duration-500 rounded-2xl blur-md"></div>
+                  <div className="absolute inset-[1px] bg-[#f7f9fa] dark:bg-[#0f181c] rounded-[15px] z-0"></div>
+                  <div className="absolute inset-0 bg-gradient-to-br from-primary-500/20 to-transparent z-0"></div>
+                  <span className="relative z-10 font-black text-transparent bg-clip-text bg-gradient-to-br from-primary-600 to-primary-500 dark:from-primary-300 dark:to-primary-400 text-xl tracking-wider">AI</span>
+                </div>
+
+                <div className="flex flex-col justify-center">
+                  <div className={`text-2xl font-black tracking-tight flex items-center gap-3 text-[#1f3038] dark:text-[#eef4f6]`}>
+                    MockMate
+                  </div>
+                  <div className={`text-sm font-medium text-[#5d6b72] dark:text-[#9cb0b8] mt-1 flex items-center gap-2`}>
+                    <span className="relative flex h-2 w-2">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary-400 opacity-75"></span>
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-primary-600 dark:bg-primary-400"></span>
+                    </span>
+                    Question <span className="text-[#1f3038] dark:text-[#eef4f6] font-bold">{currentIndex + 1}</span> <span className="opacity-40">/</span> {questions.length}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3">
+                {/* Timer bubble */}
+                <div className="relative">
+                  <div className={`px-4 py-2 rounded-xl bg-[#ecf0f2] dark:bg-white/5 border-[#d7e0e4] dark:border-[#293c44] border flex items-center gap-2 shadow-sm`}>
+                    <div className={`text-xs text-[#5d6b72] dark:text-[#9cb0b8]`}>⏱</div>
+                    <div className={`font-mono font-semibold text-[#1f3038] dark:text-[#eef4f6]`}>{formatTime(timerSeconds)}</div>
+                  </div>
+                </div>
+
+                {/* Warnings */}
+                <div className={`px-3 py-2 rounded-xl flex items-center gap-2 font-bold text-sm border transition-all duration-500
+                  ${warningCount === 0
+                    ? 'bg-[#ecf0f2] dark:bg-white/5 border-[#d7e0e4] dark:border-[#293c44] text-[#1f3038] dark:text-[#9cb0b8]'
+                    : warningCount === 1
+                    ? 'bg-amber-500/10 border-amber-500/40 text-amber-600 dark:text-amber-400'
+                    : warningCount === 2
+                    ? 'bg-orange-500/15 border-orange-500/50 text-orange-600 dark:text-orange-400'
+                    : 'bg-red-500/15 border-red-500/60 text-red-600 dark:text-red-400'}`}>
+                  <i className={`fas fa-shield-alt text-xs ${warningCount > 0 ? 'animate-pulse' : ''}`}></i>
+                  <span className="font-mono">{warningCount}/3</span>
+                </div>
+
+                {/* Inline Theme Toggle during Interview */}
+                <button
+                  type="button"
+                  onClick={() => window.applyMockMateTheme && window.applyMockMateTheme(!document.documentElement.classList.contains('dark'))}
+                  title="Toggle Light/Dark Theme"
+                  className="w-10 h-10 rounded-full bg-[#ecf0f2] dark:bg-white/10 border border-[#d7e0e4] dark:border-[#293c44] flex items-center justify-center text-[#1f3038] dark:text-[#eef4f6] hover:border-primary-500 transition"
+                >
+                  <i className="fas fa-adjust text-sm"></i>
+                </button>
+
+                {/* End Session Button */}
+                <button
+                  onClick={requestFinish}
+                  className={`px-5 py-2 rounded-full bg-[#ecf0f2] dark:bg-white/10 text-[#1f3038] dark:text-[#eef4f6] font-semibold text-sm border border-[#d7e0e4] dark:border-[#293c44] hover:border-red-500/60 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 transition-all duration-300 flex items-center gap-2 group`}
+                >
+                  <i className="fas fa-power-off text-xs group-hover:text-red-500 transition-colors"></i> End Session
+                </button>
+              </div>
+            </div>
+
+            {/* Liquid Aurora Progress Bar */}
+            <div className={`mt-6 relative h-2 w-full bg-[#ecf0f2] dark:bg-[#0f181c] rounded-full overflow-hidden shadow-inner border border-[#d7e0e4] dark:border-[#293c44]`}>
+              <div
+                className="absolute top-0 left-0 h-full rounded-full transition-all duration-1000 ease-in-out"
+                style={{ width: `${((currentIndex + 1) / questions.length) * 100}%` }}
+              >
+                <div className="absolute inset-0 bg-gradient-to-r from-primary-600 to-primary-400 shadow-[0_0_15px_rgba(13,116,128,0.45)]"></div>
+                <div className="absolute top-0 right-0 bottom-0 left-0 bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.4),transparent)] -translate-x-full animate-[shimmer_2s_infinite]"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Add padding to account for fixed header */}
+        <div className="pt-24">
+          {/* Main content */}
+          <div className="max-w-7xl mx-auto px-4 py-4 lg:px-6 lg:py-8 grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* Left / Main (2 cols) -> Order 2 on mobile, Order 1 on desktop */}
+            <div className="lg:col-span-2 space-y-6 order-2 lg:order-1">
+              {/* Question Card */}
+              <div className={`backdrop-blur-md bg-white/80 dark:bg-white/5 border-slate-200 dark:border-white/6 border rounded-2xl p-6 shadow-sm`}>
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <div className={`text-sm font-semibold text-slate-500 dark:text-slate-300`}>Question {currentIndex + 1}</div>
+                    <h2 className={`text-2xl font-bold text-slate-900 dark:text-white mt-1`}>{questions[currentIndex] || 'Loading question...'}</h2>
+                    <div className={`mt-3 text-slate-600 dark:text-slate-300`}>Answer clearly and maintain eye contact. The AI will provide feedback on expression & confidence.</div>
+                  </div>
+
+                  <div className="flex flex-col items-end gap-3">
+                    <div className={`px-3 py-2 rounded-lg bg-slate-100 dark:bg-white/5 border-slate-200 dark:border-white/6 text-slate-600 dark:text-white border text-xs font-mono`}
+                      title="Session ID">
+                      {window.__SESSION_KEY__}
+                    </div>
+                    <div className={`text-sm text-slate-500 dark:text-slate-300`}>FPS: {fps}</div>
+                  </div>
+                </div>
+
+                {/* Animated stats */}
+                <div className="mt-6 grid grid-cols-2 md:grid-cols-4 gap-4">
+                  <StatCard label="Eye Contact" value={faceState.eyeContact ? 'Good' : 'Poor'} emoji={faceState.eyeContact ? '👀' : '🚫'} color="from-green-400 to-green-600" />
+                  <StatCard label="Face" value={faceState.detected ? 'Detected' : 'Missing'} emoji={faceState.detected ? '🙂' : '❌'} color="from-primary-500 to-primary-600" />
+                  <StatCard label="Expression" value={faceState.expression} emoji={mapExpressionEmoji(faceState.expression)} color="from-primary-500 to-primary-400" />
+                  <StatCard label="Confidence" value={`${faceState.confidence}%`} emoji={faceState.confidence >= 70 ? '💪' : faceState.confidence >= 50 ? '👌' : '⚠️'} color="from-yellow-400 to-orange-500" />
+                </div>
+
+                {/* ⚠️ MULTIPLE FACES WARNING BOX */}
+                {faceState.multiple && (
+                  <div className="mt-4 p-4 rounded-xl bg-gradient-to-r from-red-500/10 to-orange-500/10 border border-red-500/20 backdrop-blur-sm">
+                    <div className="flex items-center gap-3">
+                      <div className="text-3xl">⚠️</div>
+                      <div>
+                        <div className="font-bold text-red-600 dark:text-red-300">Multiple Faces Detected!</div>
+                        <div className="text-sm text-red-600/70 dark:text-red-200/70">Please ensure only your face is visible in the frame. This will result in a warning and score penalty.</div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Answer & Controls */}
+              <div className={`backdrop-blur-md bg-white/80 dark:bg-white/5 border-slate-200 dark:border-white/6 border rounded-2xl p-6 shadow-sm`}>
+                <div className="flex items-center justify-between">
+                  <h3 className={`text-lg font-bold text-slate-900 dark:text-white`}>Your Answer</h3>
+                  <div className={`text-sm text-slate-500 dark:text-slate-300`}>Auto-save & speech-to-text available</div>
+                </div>
+
+                <textarea
+                  value={(answerMap[currentIndex] || '') + interimTranscript}
+                  onChange={(e) => setAnswerMap(prev => ({ ...prev, [currentIndex]: e.target.value }))}
+                  placeholder="Your answer will appear here as you speak..."
+                  rows={6}
+                  className={`mt-4 w-full rounded-xl p-4 bg-slate-50 dark:bg-white/10 border-slate-200 dark:border-white/20 text-slate-900 dark:text-white placeholder-slate-400 border outline-none resize-none focus:ring-2 focus:ring-primary-400 transition`}
+                />
+
+                <div className="mt-4 flex flex-wrap items-center gap-3">
+                  <button onClick={toggleRecording} className={`px-5 py-3 rounded-xl font-semibold transition ${isRecording ? 'bg-red-500 hover:bg-red-600 text-white' : 'bg-gradient-to-r from-primary-600 to-primary-500 text-white hover:shadow-lg'}`}>
+                    {isRecording ? 'Stop Recording' : 'Start Recording'} {isRecording ? '⏺' : '🎙️'}
+                  </button>
+
+                  {(answerMap[currentIndex] || '').trim() && <button onClick={() => { setAnswerMap(prev => ({ ...prev, [currentIndex]: '' })); pushToast({ title: 'Discarded', message: 'Recording cleared. Start over!', type: 'warning', icon: '🗑️' }); }} className="px-4 py-3 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-semibold transition">Discard 🗑️</button>}
+
+                  <button onClick={() => { saveCurrentAnswer(); pushToast({ title: 'Saved', message: 'Answer saved', type: 'success', icon: '💾' }); }} className="px-4 py-3 rounded-xl bg-green-600 text-white font-semibold hover:bg-green-700 transition">Save</button>
+
+                  <button onClick={() => {
+                    const audioUrl = audioMap[currentIndex];
+                    if (audioUrl) {
+                      const audio = new Audio(audioUrl);
+                      audio.play();
+                      pushToast({ title: 'Playing', message: 'Playing your recording...', type: 'info', icon: '🔊' });
+                    } else {
+                      // Fallback to TTS if no audio recorded but text exists
+                      const a = answerMap[currentIndex] || '';
+                      if (a.trim()) {
+                        const utterance = new SpeechSynthesisUtterance(a);
+                        utterance.lang = 'en-US';
+                        utterance.rate = 1;
+                        window.speechSynthesis.cancel();
+                        window.speechSynthesis.speak(utterance);
+                        pushToast({ title: 'TTS Playing', message: 'No audio recorded. Using TTS.', type: 'info', icon: '🤖' });
+                      } else {
+                        pushToast({ title: 'No Audio', message: 'Record an answer to playback', type: 'info', icon: 'ℹ️' });
+                      }
+                    }
+                  }} className={`px-4 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold transition`}>🔊 Playback</button>
+
+                  <div className="ml-auto flex items-center gap-3">
+                    <button onClick={goPrev} disabled={currentIndex === 0} className={`px-4 py-2 rounded-lg bg-[#ecf0f2] dark:bg-white/10 text-[#1f3038] dark:text-white border border-[#d7e0e4] dark:border-[#293c44] disabled:opacity-50 hover:scale-105 transition`}>← Previous</button>
+                    {currentIndex === questions.length - 1 ? (
+                      <button onClick={requestFinish} className="px-6 py-3 rounded-xl bg-emerald-500 text-white font-semibold hover:bg-emerald-600 transition">Finish Test ✓</button>
+                    ) : (
+                      <button onClick={goNext} className="px-6 py-3 rounded-xl bg-gradient-to-r from-primary-600 to-primary-500 text-white font-semibold hover:shadow-lg transition">Next →</button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Right Sidebar -> Order 1 on mobile (TOP), Order 2 on desktop */}
+            <div className="space-y-6 order-1 lg:order-2">
+              {/* Webcam Card */}
+              <div className={`bg-white dark:bg-[#172328] border-[#d7e0e4] dark:border-[#293c44] border rounded-2xl p-4 shadow-sm`}>
+                <div className="flex items-center justify-between">
+                  <div className={`font-semibold text-slate-900 dark:text-white`}>Live Monitoring</div>
+                  <div className="flex items-center gap-2">
+                    <div className={`text-xs font-medium text-slate-500 dark:text-slate-300`}>Live</div>
+                    <div className="w-3 h-3 rounded-full bg-red-500 animate-pulse" />
+                  </div>
+                </div>
+
+                <div className={`mt-3 relative rounded-xl overflow-hidden border-slate-200 dark:border-white/5 border`} style={{ background: 'linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.05))' }}>
+                  {/* video wrapper with transform zoom */}
+                  <div style={{ transform: `scale(${zoom})`, transformOrigin: 'center', transition: 'transform 0.25s ease' }}>
+                    <video ref={videoRef} id="userVideo" autoPlay muted playsInline className="w-full h-56 object-cover" style={{ display: loadingAI ? 'none' : 'block', transform: 'scaleX(-1)' }}></video>
+                    <canvas ref={canvasRef} className="absolute inset-0 w-full h-56 pointer-events-none" style={{ top: 0, left: 0, objectFit: 'cover', transform: 'scaleX(-1)' }} />
+                  </div>
+
+                  {loadingAI && (
+                    <div className="absolute inset-0 flex items-center justify-center">
+                      <div className="w-24 h-24 rounded-full bg-gradient-to-br from-primary-600 to-primary-500 animate-pulse/70 opacity-80 flex items-center justify-center text-white font-bold shadow-2xl">AI</div>
+                    </div>
+                  )}
+
+                  <div className="absolute left-3 bottom-3 bg-black/50 text-white px-2 py-1 rounded text-xs">{!loadingAI && videoRef.current && videoRef.current.srcObject ? (faceState.detected ? 'Face Detected' : 'No Face') : 'Camera Off'}</div>
+                  <div className="absolute right-3 bottom-3 bg-black/50 text-white px-2 py-1 rounded text-xs">FPS: {fps}</div>
+                </div>
+
+                {/* Zoom Controls */}
+                <div className="mt-3 flex items-center gap-3">
+                  <button onClick={decZoom} className={`px-3 py-2 rounded-lg bg-gray-100 dark:bg-white/10 text-slate-700 dark:text-white hover:scale-105 transition`}>−</button>
+                  <input type="range" min="1" max="3" step="0.1" value={zoom} onChange={onZoomChange} className="w-full accent-primary-500" />
+                  <button onClick={incZoom} className={`px-3 py-2 rounded-lg bg-gray-100 dark:bg-white/10 text-slate-700 dark:text-white hover:scale-105 transition`}>+</button>
+                </div>
+
+                {/* Small metrics */}
+                <div className="mt-4 grid grid-cols-2 gap-3">
+                  <div className={`p-3 rounded-lg bg-white shadow-sm dark:bg-white/10 dark:shadow-none text-slate-900 dark:text-white text-sm`}>
+                    <div className={`text-xs text-slate-500 dark:text-slate-400`}>Expression</div>
+                    <div className="font-semibold">{mapExpressionEmoji(faceState.expression)} {faceState.expression}</div>
+                  </div>
+                  <div className={`p-3 rounded-lg bg-white shadow-sm dark:bg-white/10 dark:shadow-none text-slate-900 dark:text-white text-sm`}>
+                    <div className={`text-xs text-slate-500 dark:text-slate-400`}>Confidence</div>
+                    <div className="font-semibold">{faceState.confidence}%</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Alerts / Activity - NOW AUTOMATED */}
+              <div className={`backdrop-blur-md bg-white/80 dark:bg-white/5 border-slate-200 dark:border-white/10 border rounded-2xl p-4 shadow-xl`}>
+                <div className="flex items-center justify-between">
+                  <div className={`font-semibold text-slate-900 dark:text-white`}>Recent Alerts</div>
+                  <div className={`text-xs text-slate-500 dark:text-slate-400`}>Automated</div>
+                </div>
+
+                <div className="mt-3 max-h-52 overflow-auto space-y-2">
+                  {alertHistory.length === 0 ? (
+                    <div className={`p-3 rounded-lg bg-slate-50 dark:bg-white/6 text-slate-500 dark:text-slate-300 text-sm`}>No alerts — great job! 🎉</div>
+                  ) : (
+                    alertHistory.map((alert, i) => (
+                      <div key={i} className={`p-3 rounded-lg bg-yellow-500/10 border-yellow-500/20 border text-sm animate-slide-in`}>
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className={`font-medium text-yellow-600 dark:text-yellow-300`}>⚠️ {alert.message}</div>
+                            <div className={`text-xs mt-1 text-yellow-600/70 dark:text-yellow-400/70`}>{alert.timestamp}</div>
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Modal */}
+        <ConfirmationModal
+          isOpen={showConfirmModal}
+          onConfirm={confirmFinish}
+          onCancel={() => setShowConfirmModal(false)}
+          title="Finish Interview?"
+          message="Are you sure you want to end this interview session? Your progress will be saved."
+        />
+
+        {/* Toast area */}
+        <div className="fixed bottom-6 right-6 flex flex-col gap-3 z-50">
+          {toasts.map(t => <div key={t.id}><Toast toast={t} onClose={() => removeToastById(t.id)} /></div>)}
+        </div>
+      </div >
+    );
+  }
+
+  /* ---------- Small subcomponents ---------- */
+  function StatCard({ label, value, emoji, color = 'from-primary-500 to-primary-600' }) {
+    return (
+      <div className={`p-4 rounded-xl backdrop-blur-md bg-white/80 dark:bg-white/5 border-slate-200 dark:border-white/10 border hover:scale-[1.02] transition transform shadow-sm`}>
+        <div className="flex items-center justify-between">
+          <div>
+            <div className={`text-xs font-medium text-slate-500 dark:text-slate-400`}>{label}</div>
+            <div className={`text-lg font-bold text-slate-900 dark:text-white mt-1`}>{value}</div>
+          </div>
+          <div className={`w-12 h-12 rounded-lg flex items-center justify-center text-2xl bg-primary-50 dark:bg-white/10`}>
+            {emoji}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  function mapExpressionEmoji(expr) {
+    const m = {
+      'Happy': '😊',        // Positive
+      'Neutral': '😐',      // Normal/steady
+      'Nervous': '😰',      // Negative/anxious
+      'Sad': '😢',          // Old mapping (fallback)
+      'Anger': '😡',        // Old mapping (fallback)
+      'Disgust': '🤢',      // Old mapping (fallback)
+      'Fear': '😨',         // Old mapping (fallback)
+      'Warning': '⚠️'       // Warning state
+    };
+    return m[expr] || '😐';
+  }
+
+  /* ---------- Animations & small styling via JS insertion ---------- */
+  const style = document.createElement('style');
+  style.innerHTML = `
+        @keyframes slide-up {from {transform: translateY(12px); opacity: 0 } to {transform: translateY(0); opacity: 1 } }
+        .animate-slide-up {animation: slide-up 0.32s ease; }
+        @keyframes slide-in {from {transform: translateX(18px); opacity: 0 } to {transform: translateX(0); opacity: 1 } }
+        .animate-slide-in {animation: slide-in 0.28s ease; }
+        @keyframes pulse {0 % { transform: scale(1) } 50% {transform: scale(1.03) } 100% {transform: scale(1) } }
+        @keyframes shimmer { 100% { transform: translateX(100%); } }
+        `;
+  document.head.appendChild(style);
+
+  /* ---------- Render app ---------- */
+  ReactDOM.createRoot(document.getElementById('ai-interview-root')).render(<AIInterviewApp />);
+
+</script>
+
+<style>
+  /* Extra glassmorphism fallback for older browsers */
+  .font-inter {
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+  }
+
+  /* small responsive tweaks */
+  @media (max-width: 1024px) {
+    .lg\\:col-span-2 {
+      grid-column: span 1 / span 1;
+    }
+  }
+</style>
+{% endraw %}
+
+{% endblock %}

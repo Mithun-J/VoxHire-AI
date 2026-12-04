@@ -1,0 +1,149 @@
+Teacher Q&A: Detailed Explanations in Simple English
+
+Here are the detailed, easy-to-understand answers for your presentation. Read these so you can explain them in your own words.
+
+---
+
+Q1: Database & Session Management
+"How is the database used? Where is the session stored? How are follow-up questions generated?"
+
+- How the Database is used:
+    Think of the database as the project's permanent memory. We use SQLite, which is a file-based database that stores everything we need to keep safe, like user login details, the history of all interview sessions, and every single answer the user gives. We access this database using a tool called SQLAlchemy, which lets us write Python code instead of complex SQL queries.
+
+- Where the session is stored:
+    We actually store the session in two places for speed and safety:
+    1.  While the interview is happening, we keep the data in the computer's RAM (Random Access Memory). This is like a "short-term scratchpad" that is extremely fast, so the app doesn't lag while you are talking.
+    2.  When you finish an answer, we immediately save it to the Hard Drive (Database). This ensures that even if the computer crashes, your answers aren't lost.
+
+- How follow-up questions work:
+    This is where the AI gets smart. The system keeps track of the conversation flow. When you answer Question 1, the code takes two things:
+    1.  The Question the AI just asked you.
+    2.  The Answer you just gave.
+    It wraps these up and sends them to the Gemini AI with a specific instruction: "The user just said this. Please ask a follow-up question that digs deeper into their specific answer." This logic is written in my app.py file.
+
+Q2: Speech-to-Text & Emotion Detection
+"Which algorithms are used? How is it implemented? Which architecture?"
+
+- Speech-to-Text (Hearing):
+    We use a Client-Side Architecture. This means instead of sending a heavy audio file to my server (which would be slow), the web browser itself handles the listening. It uses built-in Deep Learning models (like LSTM or HMM) provided by Google Chrome or Edge to convert your voice to text instantly. My backend only receives the final text, making it very fast.
+
+- Emotion Detection (Feeling):
+    We use a "Cascading" Architecture. This means we have two brains working together:
+    1.  The Fast Specialist (ResEmoteNet): This is a custom model I trained. It runs every 3 seconds and is very good at quickly spotting basic emotions like Nervousness or Happiness. It uses a CNN (Convolutional Neural Network) algorithm.
+    2.  The Wise Generalist (Gemini Vision): This is a massive AI model from Google. It runs every 5 seconds to double-check the specialist. If the specialist makes a mistake, the Generalist corrects it.
+
+Q3: MediaPipe Implementation
+"How is MediaPipe implemented?"
+
+- What it is: MediaPipe is a library by Google that "draws" a 3D mesh over your face.
+- How I implemented it:
+    I set this up to run inside the user's browser using JavaScript. As soon as the camera turns on, MediaPipe scans the video feed frame-by-frame. It looks for 468 specific points on the face—like the corners of your eyes, the tip of your nose, and the outline of your lips.
+- Why: I use this essentially as a "validity check" before doing any complex AI work. It answers simple questions instantly: "Is there a face?", "Is the user looking at the camera?". It saves processing power because if MediaPipe says "No Face," we don't bother sending data to the server.
+
+Q4: RAG Framework (Retrieval-Augmented Generation)
+"Have we used RAG framework completely? If used, how?"
+
+- Yes, we used it. But we used a specific type called Context-Injection RAG.
+- How RAG normally works: Usually, you search a massive database for information (Retrieval) and give it to the AI (Augmentation) to write an answer (Generation).
+- How MY project works:
+    1.  Retrieval: When you upload a resume, my code (pypdf) reads it and pulls out all the text.
+    2.  Augmentation: Instead of a complex database search, I take that entire resume text and "inject" it directly into the AI's prompt. I'm telling the AI: "I am giving you this person's resume right now. Only look at this information."
+    3.  Generation: The AI then writes questions based strictly on that resume.
+- Why: This is the most efficient method for single documents. It is faster and 100% accurate because we don't lose any data trying to compress it into a database vector.
+
+Q5: Emotion Recognition Implementation
+"How is emotion recognition implemented? Which model and algorithm?"
+
+- The Model: It's called ResEmoteNet. This isn't a standard model; it's a "hybrid" model I implemented using PyTorch.
+- The Algorithm: It uses Convolutional Neural Networks (CNN), which are the gold standard for image recognition.
+- The Secret Sauce: I added something called Squeeze-and-Excitation (SE) Blocks.
+    - Normal CNNs look at the whole picture equally.
+    - My Model with SE Blocks learns to pay extra attention to key features—like the curve of the mouth or the crinkle of the eyes—which are more important for emotion than, say, the shape of the chin. This makes it much better at detecting subtle feelings.
+
+Q6: Frontend & Backend Connection
+"What is used in the frontend and backend? How are they connected?"
+
+- Frontend (The Face):
+    This is what the user sees. It is built using HTML for structure and React.js for the interactive parts (like the webcam view and real-time alerts). I used TailwindCSS to make it look professional and modern.
+- Backend (The Brain):
+    This is the logic hidden on the server. It is written in Python using the Flask framework. It handles the heavy lifting—running the AI models, talking to the database, and processing the logic.
+- Connection:
+    They talk to each other using RESTful APIs. Think of it like a waiter (API) taking an order from the customer (Frontend) to the kitchen (Backend). When you click "Submit Answer," the Frontend sends a message (POST Request) to the Backend. The Backend processes it and sends a reply (JSON Response) back.
+
+Q7: Your Role in the Project
+"If we are using fully AI, then what's YOUR role in this project?"
+
+This is the most important question. Here is how you answer confidently:
+
+"The AI models are just powerful engines, but I built the car. Simply having an engine doesn't give you a working vehicle. My specific engineering contributions were:
+1.  Designing the Architecture: I figured out how to make a fast local model talk to a slow cloud model (Cascading Architecture) so the app feels instant but is still very smart.
+2.  Prompt Engineering: AI doesn't just 'know' how to interview. I had to write and refine complex prompts that force the AI to behave like a strict technical interviewer rather than a helpful assistant.
+3.  Integration: I wrote the complex Python code that glues everything together—connecting the camera stream, the audio processing, the database, and the multiple AI models into a single, smooth workflow. The AI generates data, but I built the logic flow that turns that data into an actual mock interview product."
+
+Q8: List of All Models and Algorithms
+"Give a list of all models and algorithms used."
+
+1.  ResEmoteNet (Custom PyTorch Model)
+    - Algorithm: CNN (Convolutional Neural Network) with SE Blocks.
+    - Purpose: Fast, real-time emotion detection from video frames.
+2.  Gemini 2.0 Flash (Google LLM)
+    - Algorithm: Transformer Architecture.
+    - Purpose: Evaluating text answers and generating follow-up questions (Reasoning).
+3.  MediaPipe Face Mesh (Google)
+    - Algorithm: Geometric Mesh Regression.
+    - Purpose: Tracking 468 points on the face to detecting gaze (looking away) and head position.
+4.  Google Speech-to-Text (Browser API)
+    - Algorithm: Deep Neural Network (DNN) / Hidden Markov Model (HMM).
+    - Purpose: Converting spoken audio into text instantly.
+
+Q9: Emotion Model Training
+"How is the emotion model trained?"
+
+- The Dataset: I used the FER-2013 dataset (Facial Emotion Recognition). It contains roughly 30,000 grayscale images of faces categorized into 7 emotions (Happy, Sad, Angry, etc.).
+- The Process (Training Loop):
+    1.  Feed Forward: I showed the model thousands of images. Initially, it guesses randomly.
+    2.  Loss Calculation: The computer checks the answer key. If it guessed "Sad" but the picture was "Happy", that's a high "Loss" (Error).
+    3.  Backpropagation: The system mathematically works backward to adjust the internal weights of the neurons, effectively saying "Don't do that again, focus on the smile curve instead."
+    4.  Epochs: I repeated this process roughly 50 times (Epochs) until the accuracy stopped improving. This was done using PyTorch on a GPU.
+
+Q10: What is an API and how is it implemented?
+"What is an API? How is it implemented in your code?"
+
+- Simple Definition: An API (Application Programming Interface) is like a Waiter in a restaurant.
+    - You (Frontend) are the customer. You have a "Menu" of options (Submit Answer, Get Score).
+    - The Kitchen (Backend) handles the complex work (Cooking/AI).
+    - The Waiter (API) takes your order to the kitchen and brings the food back to you. You don't need to know how the stove works; you just interact with the waiter.
+- How I implemented it:
+    - I used Flask (Python) to build the APIs.
+    - In my code (app.py), you will see lines starting with @app.route.
+    - Example: @app.route('/submit-answer', methods=['POST']). This line literally opens a "digital door" that listens for messages. When the frontend sends data to this address, the function runs and sends back a JSON response (the food).
+
+Q11: Is JavaScript used? If so, where?
+"Is JavaScript used? If used, where?"
+
+- Yes, extensively. (About 40% of the project).
+- Where it is used:
+    1.  React.js: The entire interactive Interface inside the interview page is powered by React. All the state management (like useState for the Timer) happens here.
+    2.  MediaPipe (Computer Vision): The face tracking that draws the mesh on your face is actually JavaScript code running inside your browser script tags.
+    3.  Web Speech API: The "Listening" part of the Speech-to-Text is JavaScript code that accesses your microphone.
+    4.  Fetch Requests: The code that actually talks to the Python backend (sending the POST requests) is written in JavaScript.
+
+Q12: Which languages are used and where?
+"List all languages used and where they are implemented."
+
+1.  Python (Backend & AI)
+    - Where: src/app.py, src/libs/.
+    - Role: It is the "Brain". It runs the Flask server, the PyTorch Emotion Model (ResEmoteNet), handles the SQLite Database, and talks to Gemini.
+2.  JavaScript (Frontend Logic)
+    - Where: Inside templates/interview.html (inside script tags).
+    - Role: It is the "Hands and Eyes". It handles the Camera, Microphone, Timer, and updates the screen without reloading the page.
+3.  HTML5 (Structure)
+    - Where: templates/ folder (interview.html, dashboard.html).
+    - Role: The skeleton of the website (Layouts, Buttons, Video containers).
+4.  CSS / TailwindCSS (Styling)
+    - Where: static/css/ and CDN links.
+    - Role: The "Makeup". It makes the buttons look modern, adds the glassmorphism effects, and handles the dark mode layout.
+    - Note: Bootstrap is NOT used. We utilize TailwindCSS for a more modern, flexible design system.
+5.  SQL (Database Querying)
+    - Where: Hidden inside SQLAlchemy in app.py.
+    - Role: The "Filing Cabinet". It creates the tables and finds the user's saved data.
