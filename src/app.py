@@ -29,13 +29,10 @@ import time
 import uuid
 import json
 import logging
-import cv2
 import numpy as np
-import textwrap
-import markdown
 from flask import (
     Flask, render_template, request, redirect,
-    url_for, session, jsonify, flash, make_response, send_file, Response
+    url_for, session, jsonify, flash, make_response, Response
 )
 from flask_sqlalchemy import SQLAlchemy
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -46,17 +43,21 @@ import google.generativeai as genai
 import ast
 from dotenv import load_dotenv
 import re
-import requests
+
+try:
+    from rag_engine import rag_engine
+except ImportError:
+    from src.rag_engine import rag_engine
 
 # Load environment variables from .env file (one level up)
 env_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), '.env')
 load_dotenv(env_path)
 
-# Configure Gemini API
+# Configure Gemini API (optional cloud fallback; local Ollama + RAG is primary)
 if os.getenv("GOOGLE_API_KEY"):
     genai.configure(api_key=os.getenv("GOOGLE_API_KEY"))
 else:
-    print("⚠️ WARNING: GOOGLE_API_KEY not found in environment variables. AI features will fail.")
+    print("ℹ️ GOOGLE_API_KEY not set — running 100% locally via Ollama + RAG.")
 # ============================
 # IMPORTS
 # ============================
@@ -67,13 +68,6 @@ from torchvision import transforms
 from PIL import Image
 import base64
 from io import BytesIO
-from reportlab.lib.pagesizes import letter
-from reportlab.lib import colors
-from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.lib.units import inch
-from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, PageBreak, Image as ReportLabImage
-from reportlab.graphics.shapes import Drawing, Rect, Circle, String, Group, Line
-from reportlab.pdfgen import canvas
 from authlib.integrations.flask_client import OAuth
 
 
@@ -503,75 +497,6 @@ def analyze_face_properties(image_np):
         print(f"Face analysis error: {e}")
         return 1, False, False, True
 
-# Legacy wrapper if needed, but we'll use analyze_face_properties mostly
-def detect_faces_in_frame(image):
-    n, _, detected = analyze_face_properties(image)
-    return n, detected
-
-
-
-
-# ==================== Pre-defined prompts ====================
-PARSER_PROMPT = """
-I want you to extract information from a PDF resume.
-Summarize it into a JSON with EXACTLY the following structure
-///
-{"personal_detail":{"first_name":"","last_name":"","email":"","phone_number":"",
-"location":"","portfolio_website_url":"","linkedin_url":"","github_main_page_url":""},
-"education_history":[{"university":"","education_level":"","graduation_year":"",
-"graduation_month":"","majors":"","GPA":""}],
-"work_experience":[{"job_title":"","company":"","location":"","begin_time":"",
-"end_time":"","job_summary":""}],
-"project_experience":[{"project_name":"","project_description":""}]}
-///
-My original resume is as below:
-"""
-
-
-RESUME_BASED_QUESTIONS_PROMPT = """
-You are MockMate AI, an expert technical interviewer conducting a technical interview.
-Based on the candidate's resume, generate exactly 5 deep, technical questions about their:
-- Projects they worked on
-- Technologies they used
-- Domain-specific expertise
-- Work experience
-
-
-Make questions specific to their resume content. Output JSON strictly as:
-{
-  "resume_questions": ["question1", "question2", "question3", "question4", "question5"]
-}
-
-
-Resume text:
-{resume}
-"""
-
-
-FOLLOWUP_QUESTION_PROMPT = """
-You are MockMate AI, an expert technical interviewer conducting a technical interview.
-
-
-The candidate was asked: "{original_question}"
-
-
-The candidate answered: "{candidate_answer}"
-
-
-Based on the candidate's answer and the context of the original question, generate ONE insightful follow-up question that:
-1. Probes deeper into their understanding of concepts mentioned in their answer
-2. Asks about technical details or architectural decisions
-3. Explores related technologies or methodologies they mentioned
-4. Tests their practical knowledge about the topic
-
-
-Make it sound natural and conversational, like a real interviewer would ask.
-
-
-Output ONLY the follow-up question as plain text, no JSON, no formatting.
-"""
-
-
 
 
 
@@ -591,47 +516,32 @@ _GEMINI_QUOTA_UNTIL = 0.0
 
 
 def _call_ollama_fallback(prompt, temperature=0.3):
-    """Quick local Ollama fallback using cached local models when Gemini is unavailable."""
-    payload_base = {
-        "prompt": prompt,
-        "stream": False,
-        "options": {"temperature": temperature},
-    }
+    """Local Ollama inference via rag_engine.llm (auto-starts daemon and picks best cached model)."""
     lower_prompt = prompt.lower()
-    if "no json" not in lower_prompt and (
+    expect_json = "no json" not in lower_prompt and (
         "output json" in lower_prompt
         or "valid json" in lower_prompt
         or "json object" in lower_prompt
         or "json with" in lower_prompt
-    ):
-        payload_base["format"] = "json"
-    for model_tag in ("mistral", "llama3.1", "llama3.2:3b"):
-        try:
-            resp = requests.post(
-                "http://127.0.0.1:11434/api/generate",
-                json={"model": model_tag, **payload_base},
-                timeout=(1.5, 60.0),
-            )
-            if resp.status_code == 404:
-                continue
-            resp.raise_for_status()
-            text = (resp.json().get("response") or "").strip()
-            if text:
-                return text
-        except Exception:
-            break
-    return ""
+    )
+    try:
+        return rag_engine.llm.chat(
+            [{"role": "user", "content": prompt}],
+            temperature=temperature,
+            expect_json=expect_json,
+            num_predict=700,
+        )
+    except Exception as exc:
+        print(f"⚠️ Local Ollama unavailable: {exc}")
+        return ""
 
 
-def call_gemini(prompt, model_name="gemini-2.0-flash", temperature=0.3):
+def _call_gemini_cloud_only(prompt, temperature=0.3, model_name="gemini-2.0-flash"):
+    """Optional Gemini cloud call used only as secondary fallback or when LLM_PROVIDER=gemini."""
     global _GEMINI_QUOTA_UNTIL
     now = time.time()
-    if now < _GEMINI_QUOTA_UNTIL:
-        ollama_text = _call_ollama_fallback(prompt, temperature=temperature)
-        if ollama_text:
-            return ollama_text
-        raise RuntimeError("Gemini cooldown active and local Ollama returned empty response.")
-
+    if now < _GEMINI_QUOTA_UNTIL or not os.getenv("GOOGLE_API_KEY"):
+        raise RuntimeError("Gemini cloud unavailable or in quota cooldown.")
     try:
         model = genai.GenerativeModel(model_name)
         response = model.generate_content(prompt, generation_config={"temperature": temperature})
@@ -640,22 +550,30 @@ def call_gemini(prompt, model_name="gemini-2.0-flash", temperature=0.3):
         err_str = str(e)
         if "429" in err_str or "ResourceExhausted" in type(e).__name__ or "quota" in err_str.lower() or "credits" in err_str.lower():
             _GEMINI_QUOTA_UNTIL = now + 300.0
-        print(f"⚠️ Gemini API unavailable ({type(e).__name__}: {e}). Trying local fallback...")
-        ollama_text = _call_ollama_fallback(prompt, temperature=temperature)
-        if ollama_text:
-            return ollama_text
         raise
 
 
-def extract_resume_json(resume_text):
-    prompt = PARSER_PROMPT + "\n" + resume_text
-    try:
-        return call_gemini(prompt, temperature=0.0)
-    except Exception:
-        return "{}"
+def call_gemini(prompt, model_name="gemini-2.0-flash", temperature=0.3):
+    """Local-first LLM call (Ollama primary, optional Gemini cloud fallback)."""
+    prefer_cloud = os.getenv("LLM_PROVIDER", "local").strip().lower() == "gemini"
+    if prefer_cloud:
+        try:
+            return _call_gemini_cloud_only(prompt, temperature=temperature, model_name=model_name)
+        except Exception as e:
+            print(f"⚠️ Gemini API unavailable ({type(e).__name__}: {e}). Trying local Ollama...")
+            ollama_text = _call_ollama_fallback(prompt, temperature=temperature)
+            if ollama_text:
+                return ollama_text
+            raise
+
+    ollama_text = _call_ollama_fallback(prompt, temperature=temperature)
+    if ollama_text:
+        return ollama_text
+    return _call_gemini_cloud_only(prompt, temperature=temperature, model_name=model_name)
+
 
 RESUME_ANALYZER_PROMPT = """
-You are MockMate AI, an expert Career Coach, Resume Reviewer and ATS specialist.
+You are VoxHire AI, an expert Career Coach, Resume Reviewer and ATS specialist.
 I am providing you with the text extracted from a resume.
 Please analyze it thoroughly and return EXACTLY a JSON object with the following structure.
 Do NOT include any text outside the JSON. Output ONLY valid JSON.
@@ -701,48 +619,29 @@ Resume text:
 """
 
 def analyze_resume_with_ollama(resume_text):
-    """Analyze resume using local Ollama Mistral model. Independent of Gemini API."""
+    """Analyze resume using local Ollama LLM (auto-started and dynamically selected)."""
     prompt = RESUME_ANALYZER_PROMPT.replace("{resume}", resume_text)
     try:
-        response = requests.post(
-            'http://localhost:11434/api/generate',
-            json={
-                "model": "mistral",
-                "prompt": prompt,
-                "stream": False
-            },
-            timeout=120
+        return rag_engine.llm.chat(
+            [{"role": "user", "content": prompt}],
+            temperature=0.2,
+            expect_json=True,
+            timeout=120.0,
+            num_predict=900,
         )
-        response.raise_for_status()
-        return response.json().get('response', '')
     except Exception as e:
         print(f"[Resume Analyzer] Ollama error: {e}")
         return ''
 
 
-def generate_resume_based_questions(resume_text):
-    prompt = RESUME_BASED_QUESTIONS_PROMPT.replace("{resume}", resume_text)
-    try:
-        return call_gemini(prompt, temperature=0.7)
-    except Exception:
-        return "{}"
-
-
-def generate_followup_question(original_question, candidate_answer):
-    """Generate a follow-up question based on the candidate's answer"""
-    prompt = FOLLOWUP_QUESTION_PROMPT.replace("{original_question}", original_question)
-    prompt = prompt.replace("{candidate_answer}", candidate_answer)
-    try:
-        response = call_gemini(prompt, temperature=0.7)
-        cleaned = response.strip().strip('"\'')
-        if cleaned.startswith('{'):
-            parsed = safe_json_load(cleaned)
-            cleaned = (parsed.get('question') or parsed.get('followup_question') or cleaned).strip()
-        if cleaned:
-            return cleaned
-    except Exception as e:
-        print(f"⚠️ Follow-up fallback used: {e}")
-    return "Could you walk me through the specific trade-offs, edge cases, and testing steps you used there?"
+def generate_followup_question(original_question, candidate_answer, resume_text=""):
+    """Generate a RAG-grounded follow-up question based on the candidate's answer and resume."""
+    return rag_engine.generate_followup(
+        original_question=original_question,
+        candidate_answer=candidate_answer,
+        resume_text=resume_text,
+        cloud_fallback_fn=_call_gemini_cloud_only,
+    )
 
 
 # ==================== Safe JSON parsing ====================
@@ -779,28 +678,16 @@ def initialize_interview_questions(resume_text):
         "Why should we hire you for this position?"
     ]
     
-    # Generate 5 resume-based questions
-    resume_q_resp = generate_resume_based_questions(resume_text)
-    resume_q_json = safe_json_load(resume_q_resp)
-    resume_questions = [q for q in (resume_q_json.get("resume_questions", []) or []) if isinstance(q, str) and q.strip()]
+    # Generate 5 dynamic RAG-grounded resume questions (+ optional tailored project opener for Q3)
+    resume_questions, opening_project_q = rag_engine.generate_resume_questions(
+        resume_text,
+        count=5,
+        cloud_fallback_fn=_call_gemini_cloud_only,
+    )
+    if opening_project_q:
+        general_intro_questions[2] = opening_project_q
 
-    # Resume-aware topic fallbacks when external LLM credits/local daemon are unavailable
-    topic_questions = [
-        (("python", "flask", "fastapi", "django"), "You listed Python backend experience—how do you structure request validation, error handling, and database sessions cleanly in your APIs?"),
-        (("react", "javascript", "typescript", "html", "css"), "Walk me through a frontend interface you built—how did you manage component state, loading states, and responsiveness?"),
-        (("machine learning", "deep learning", "pytorch", "tensorflow", "scikit-learn", "xgboost"), "Describe an end-to-end machine learning project on your resume—how did you prevent data leakage and validate model performance?"),
-        (("sql", "postgres", "mysql", "sqlite", "mongodb", "database"), "How did you design the schema and optimize slow queries in your database-backed projects?"),
-        (("nlp", "llm", "gemini", "bert", "transformers", "langchain"), "Tell me about your work with language models or NLP—how did you evaluate output quality and handle latency or API failures?"),
-        (("docker", "aws", "cloud", "git", "ci/cd", "linux"), "How have you packaged, versioned, and deployed your projects reliably across environments?"),
-    ]
-    lowered_resume = (resume_text or "").lower()
-    for keywords, question in topic_questions:
-        if len(resume_questions) >= 5:
-            break
-        if any(kw in lowered_resume for kw in keywords) and question not in resume_questions:
-            resume_questions.append(question)
-
-    # Ensure we have 5 questions
+    # Last-resort fill only if uploaded resume had zero extractable text
     fallback_questions = [
         "Tell me about a technical challenge you faced in your projects.",
         "What technologies are you most comfortable working with?",
@@ -1091,45 +978,18 @@ def calculate_mock_score(ts):
 
 
 
-def evaluate_answer_with_gemini(question, candidate_answer, model_name="gemini-2.0-flash"):
+def evaluate_answer_with_gemini(question, candidate_answer, model_name="gemini-2.0-flash", resume_text=""):
     """
-    Returns a dict: {'score': float(0-100), 'comment': str, 'improved_answer': str}
-    The prompt instructs Gemini to output strict JSON
+    Evaluate an interview answer using local RAG (resume chunks + domain rubrics + DistilBERT alignment)
+    and local Ollama LLM scoring, with optional Gemini cloud fallback.
+    Returns: {'score': float(0-100), 'comment': str, 'improved_answer': str}
     """
-    eval_prompt = f"""
-You are MockMate AI, an expert technical interviewer and evaluator.
-Given the question and a candidate's answer, return a JSON object exactly like:
-{{"score": <number 0-100>, "comment":"<brief evaluation>", "improved_answer":"<a concise better answer that the candidate could have said>"}}
-
-
-Question: {question}
-Candidate Answer: {candidate_answer}
-
-
-Score should reflect correctness, depth, clarity, and relevance.
-Keep JSON compact and valid.
-"""
-    try:
-        raw = call_gemini(eval_prompt, model_name=model_name, temperature=0.0)
-        parsed = safe_json_load(raw)
-        # ensure defaults
-        return {
-            'score': float(parsed.get('score', 0)),
-            'comment': parsed.get('comment', '').strip(),
-            'improved_answer': parsed.get('improved_answer', '').strip()
-        }
-    except Exception as e:
-        print("Error evaluating with Gemini:", e)
-        words = [w for w in (candidate_answer or "").strip().split() if w]
-        word_count = len(words)
-        if word_count == 0:
-            return {'score': 0.0, 'comment': 'No answer provided.', 'improved_answer': ''}
-        heuristic_score = min(82.0, max(35.0, 28.0 + word_count * 1.1))
-        return {
-            'score': round(heuristic_score, 1),
-            'comment': 'Local fallback evaluation (Gemini quota depleted): answer covers key context; add concrete metrics and edge-case trade-offs for stronger technical depth.',
-            'improved_answer': 'Lead with the problem scope, quantify your impact (latency, accuracy, or throughput), and close with one architectural trade-off you validated.'
-        }
+    return rag_engine.evaluate_answer(
+        question=question,
+        candidate_answer=candidate_answer,
+        resume_text=resume_text,
+        cloud_fallback_fn=_call_gemini_cloud_only,
+    )
 
 
 
@@ -1419,8 +1279,6 @@ def upload_resume():
             'start_time': datetime.now().isoformat(),
             'warnings': 0,
             'warning_details': [],
-            'warnings': 0,
-            'warning_details': [],
             'expression_data': [],
             'last_warning_time': None  # Initialize cooldown tracker
         }
@@ -1464,52 +1322,7 @@ def save_session_data():
         if not db_session:
             return jsonify({'error': 'Session not found in database'}), 400
         
-        # Save answers
-        answers = ts.get('answers', [])
-        questions = ts.get('questions', [])
-        
-        answers_saved = 0
-        for i, answer_data in enumerate(answers):
-            if answer_data and answer_data.get('text'):
-                existing = Answer.query.filter_by(
-                    session_id=db_id, 
-                    question_index=i
-                ).first()
-                
-                if not existing:
-                    question_text = questions[i] if i < len(questions) else ""
-                    ans_row = Answer(
-                        session_id=db_id,
-                        question_index=i,
-                        question_text=question_text,
-                        answer_text=answer_data.get('text', ''),
-                        timestamp=datetime.now(),
-                        score=answer_data.get('score'),
-                        evaluation_comment=answer_data.get('evaluation', {}).get('comment', ''),
-                        suggested_improved_answer=answer_data.get('evaluation', {}).get('improved_answer', '')
-                    )
-                    db.session.add(ans_row)
-                    answers_saved += 1
-        
-        # Save expressions
-        expressions = ts.get('expression_data', [])
-        existing_expr_count = Expression.query.filter_by(session_id=db_id).count()
-        
-        expr_saved = 0
-        if len(expressions) > existing_expr_count:
-            for expr in expressions[existing_expr_count:]:
-                try:
-                    expr_row = Expression(
-                        session_id=db_id,
-                        emotion=expr.get('emotion'),
-                        confidence=expr.get('confidence'),
-                        timestamp=datetime.fromisoformat(expr.get('timestamp', datetime.now().isoformat()))
-                    )
-                    db.session.add(expr_row)
-                    expr_saved += 1
-                except Exception as e:
-                    print(f"⚠️ Error saving expression: {e}")
-        
+        answers_saved, expr_saved = _persist_session_entries(db_id, ts)
         db.session.commit()
         
         print(f"✅ Session data saved!")
@@ -1564,11 +1377,12 @@ def submit_answer():
     # [REMOVED] Dummy emotion generation - We only want real data now as per user request.
 
     follow_up_generated = False
+    resume_text = ts.get('resume_text', '')
     if q_index < len(questions) and "__FOLLOWUP__" not in questions[q_index]:
         original_question = questions[q_index]
         try:
-            follow_up_question = generate_followup_question(original_question, answer)
-            print(f"🤖 AI-generated Follow-up: {follow_up_question}")
+            follow_up_question = generate_followup_question(original_question, answer, resume_text=resume_text)
+            print(f"🤖 RAG-generated Follow-up: {follow_up_question}")
 
             for i in range(q_index + 1, len(questions)):
                 if questions[i] == "__FOLLOWUP__":
@@ -1594,8 +1408,8 @@ def submit_answer():
             }
             print(f"   ⚠️ No answer provided - score: 0")
         else:
-            print(f"   🤖 Calling Gemini API for evaluation...")
-            eval_result = evaluate_answer_with_gemini(questions[q_index], answer)
+            print(f"   🤖 Running local RAG + LLM evaluation...")
+            eval_result = evaluate_answer_with_gemini(questions[q_index], answer, resume_text=resume_text)
 
             # Simple heuristic to avoid 50% for very weak answers
             raw_score = float(eval_result.get('score', 0.0))
@@ -1608,22 +1422,34 @@ def submit_answer():
             eval_result['score'] = max(0.0, min(100.0, raw_score))
             print(f"   ✅ Evaluation complete - score: {eval_result['score']}")
 
-        # persist to DB if we have db_id
+        # Upsert answer row in DB if we have db_id
         db_id = ts.get('db_id')
         if db_id:
-            db_session = InterviewSession.query.get(ts['db_id'])
+            db_session = InterviewSession.query.get(db_id)
             if db_session:
-                ans_row = Answer(
+                existing_ans = Answer.query.filter_by(
                     session_id=db_session.id,
                     question_index=q_index,
-                    question_text=questions[q_index],
-                    answer_text=answer,
-                    timestamp=datetime.utcnow(),
-                    score=eval_result['score'],
-                    evaluation_comment=eval_result['comment'],
-                    suggested_improved_answer=eval_result['improved_answer']
-                )
-                db.session.add(ans_row)
+                ).first()
+                if existing_ans:
+                    existing_ans.question_text = questions[q_index]
+                    existing_ans.answer_text = answer
+                    existing_ans.timestamp = datetime.utcnow()
+                    existing_ans.score = eval_result['score']
+                    existing_ans.evaluation_comment = eval_result['comment']
+                    existing_ans.suggested_improved_answer = eval_result['improved_answer']
+                else:
+                    ans_row = Answer(
+                        session_id=db_session.id,
+                        question_index=q_index,
+                        question_text=questions[q_index],
+                        answer_text=answer,
+                        timestamp=datetime.utcnow(),
+                        score=eval_result['score'],
+                        evaluation_comment=eval_result['comment'],
+                        suggested_improved_answer=eval_result['improved_answer'],
+                    )
+                    db.session.add(ans_row)
                 db.session.commit()
 
         # store evaluation in in-memory structure
@@ -1669,7 +1495,7 @@ def next_question():
         prev_question = ts['questions'][current_idx]
 
         if prev_answer:
-            followup = generate_followup_question(prev_question, prev_answer)
+            followup = generate_followup_question(prev_question, prev_answer, resume_text=ts.get('resume_text', ''))
         else:
             followup = "Could you elaborate more on your previous answer?"
         
@@ -1787,93 +1613,79 @@ def save_emotion():
     return jsonify({'success': True, 'total_expressions': len(ts['expression_data'])})
 
 
+def _persist_session_entries(db_id, ts):
+    """Persist unsaved Answer and Expression entries from an in-memory session dict."""
+    answers = ts.get('answers', [])
+    questions = ts.get('questions', [])
+
+    answers_saved = 0
+    for i, answer_data in enumerate(answers):
+        if answer_data and answer_data.get('text'):
+            existing = Answer.query.filter_by(session_id=db_id, question_index=i).first()
+            if not existing:
+                question_text = questions[i] if i < len(questions) else ""
+                ans_row = Answer(
+                    session_id=db_id,
+                    question_index=i,
+                    question_text=question_text,
+                    answer_text=answer_data.get('text', ''),
+                    timestamp=datetime.now(),
+                    score=answer_data.get('score'),
+                    evaluation_comment=answer_data.get('evaluation', {}).get('comment', ''),
+                    suggested_improved_answer=answer_data.get('evaluation', {}).get('improved_answer', ''),
+                )
+                db.session.add(ans_row)
+                answers_saved += 1
+
+    expressions = ts.get('expression_data', [])
+    existing_expr_count = Expression.query.filter_by(session_id=db_id).count()
+
+    expr_saved = 0
+    if len(expressions) > existing_expr_count:
+        for expr in expressions[existing_expr_count:]:
+            try:
+                expr_row = Expression(
+                    session_id=db_id,
+                    emotion=expr.get('emotion'),
+                    confidence=expr.get('confidence'),
+                    timestamp=datetime.fromisoformat(expr.get('timestamp', datetime.now().isoformat())),
+                )
+                db.session.add(expr_row)
+                expr_saved += 1
+            except Exception as e:
+                print(f"⚠️ Error saving expression: {e}")
+
+    return answers_saved, expr_saved
+
+
 def save_session_to_database(ts, s_id, user_id):
     """
     Save all session data (answers, expressions) to the database.
     Called when session ends (either normally or prematurely).
     """
     db_id = ts.get('db_id')
-    
     if not db_id:
-        print(f"⚠️ No db_id in test session")
+        print("⚠️ No db_id in test session")
         return False
-    
+
     try:
         db_session = InterviewSession.query.get(db_id)
         if not db_session:
             print(f"❌ Session not found in DB: {db_id}")
             return False
-        
+
         print(f"💾 Saving session to database: {db_session.session_key}")
-        
-        # Update session metadata
         db_session.end_time = datetime.now()
-        # Use existing status if set (e.g. from finish_test), otherwise default to completed
         db_session.status = ts.get('status', 'completed')
         db_session.warnings = ts.get('warnings', 0)
-        
-        # Calculate and save overall score
+
         final_score_struct = calculate_mock_score(ts)
         db_session.overall_score = final_score_struct.get('overall_score', 0)
-        
-        # Save all answers that haven't been saved yet
-        answers = ts.get('answers', [])
-        questions = ts.get('questions', [])
-        
-        answers_saved = 0
-        for i, answer_data in enumerate(answers):
-            if answer_data and answer_data.get('text'):
-                # Check if this answer was already saved to DB
-                existing = Answer.query.filter_by(
-                    session_id=db_id, 
-                    question_index=i
-                ).first()
-                
-                if not existing:
-                    # Save new answer
-                    question_text = questions[i] if i < len(questions) else ""
-                    ans_row = Answer(
-                        session_id=db_id,
-                        question_index=i,
-                        question_text=question_text,
-                        answer_text=answer_data.get('text', ''),
-                        timestamp=datetime.now(),
-                        score=answer_data.get('score'),
-                        evaluation_comment=answer_data.get('evaluation', {}).get('comment', ''),
-                        suggested_improved_answer=answer_data.get('evaluation', {}).get('improved_answer', '')
-                    )
-                    db.session.add(ans_row)
-                    answers_saved += 1
-        
-        # Save all expressions that haven't been saved yet
-        expressions = ts.get('expression_data', [])
-        existing_expr_count = Expression.query.filter_by(session_id=db_id).count()
-        
-        expr_saved = 0
-        if len(expressions) > existing_expr_count:
-            # Save only new expressions
-            for expr in expressions[existing_expr_count:]:
-                try:
-                    expr_row = Expression(
-                        session_id=db_id,
-                        emotion=expr.get('emotion'),
-                        confidence=expr.get('confidence'),
-                        timestamp=datetime.fromisoformat(expr.get('timestamp', datetime.now().isoformat()))
-                    )
-                    db.session.add(expr_row)
-                    expr_saved += 1
-                except Exception as e:
-                    print(f"⚠️ Error saving expression: {e}")
-        
-        # Commit all changes
+
+        answers_saved, expr_saved = _persist_session_entries(db_id, ts)
         db.session.commit()
-        print(f"✅ Database saved successfully!")
-        print(f"   - Answers saved: {answers_saved}")
-        print(f"   - Expressions saved: {expr_saved}")
-        print(f"   - Overall score: {db_session.overall_score}")
-        
+        print(f"✅ Database saved ({answers_saved} answers, {expr_saved} expressions, score {db_session.overall_score})")
         return True
-        
     except Exception as e:
         print(f"❌ Error saving to database: {e}")
         db.session.rollback()
@@ -1951,502 +1763,282 @@ def save_transcript():
 
 
 
-@app.route('/dashboard')
-def dashboard():
-    if 'user_id' not in session:
-        return redirect(url_for('login'))
+def _load_ts_from_db(db_session):
+    """Reconstruct a session dict from saved JSON (if present) and SQLite Answer/Expression rows."""
+    user_folder = os.path.join(SESSIONS_FOLDER, f"user_{db_session.user_id}")
+    json_candidates = [
+        os.path.join(user_folder, db_session.session_key, f"{db_session.session_key}.json"),
+        os.path.join(user_folder, f"{db_session.session_key}.json"),
+    ]
+    saved_json = {}
+    for path in json_candidates:
+        if os.path.exists(path):
+            try:
+                with open(path, 'r', encoding='utf-8') as f:
+                    saved_json = json.load(f) or {}
+                break
+            except Exception:
+                pass
 
-    s_id = session.get('test_session_id')
-    if not s_id or s_id not in test_sessions:
-        flash('No test session found!', 'error')
-        return redirect(url_for('test_setup'))
+    db_answers = Answer.query.filter_by(session_id=db_session.id).order_by(Answer.question_index).all()
+    qa_entries = saved_json.get('questions_and_answers', [])
 
-    ts = test_sessions[s_id]
+    max_idx = max([a.question_index for a in db_answers] + [len(qa_entries) - 1] + [-1])
+    questions = []
+    answers = []
+
+    ans_by_idx = {a.question_index: a for a in db_answers}
+    for i in range(max_idx + 1):
+        db_ans = ans_by_idx.get(i)
+        qa_entry = qa_entries[i] if i < len(qa_entries) else {}
+        q_text = (db_ans.question_text if db_ans and db_ans.question_text else qa_entry.get('question', ''))
+        questions.append(q_text)
+
+        if db_ans:
+            answers.append({
+                'text': db_ans.answer_text or '',
+                'timestamp': db_ans.timestamp.isoformat() if db_ans.timestamp else '',
+                'score': db_ans.score,
+                'evaluation': {
+                    'comment': db_ans.evaluation_comment or '',
+                    'improved_answer': db_ans.suggested_improved_answer or '',
+                },
+            })
+        elif qa_entry:
+            answers.append({
+                'text': qa_entry.get('answer', ''),
+                'timestamp': qa_entry.get('timestamp', ''),
+                'score': qa_entry.get('score'),
+                'evaluation': qa_entry.get('evaluation') or {},
+            })
+        else:
+            answers.append(None)
+
+    db_exprs = Expression.query.filter_by(session_id=db_session.id).order_by(Expression.timestamp).all()
+    if db_exprs:
+        expression_data = [
+            {
+                'emotion': e.emotion,
+                'confidence': e.confidence,
+                'timestamp': e.timestamp.isoformat() if e.timestamp else '',
+            }
+            for e in db_exprs
+        ]
+    else:
+        expression_data = saved_json.get('emotion_analysis', []) or []
+
+    return {
+        'db_id': db_session.id,
+        'user_id': db_session.user_id,
+        'resume_path': db_session.resume_path,
+        'resume_text': db_session.resume_text or '',
+        'questions': questions,
+        'answers': answers,
+        'warnings': db_session.warnings or 0,
+        'warning_details': saved_json.get('warning_details', []),
+        'expression_data': expression_data,
+        'start_time': db_session.start_time.isoformat() if db_session.start_time else saved_json.get('start_time'),
+        'end_time': db_session.end_time.isoformat() if db_session.end_time else saved_json.get('end_time'),
+    }
+
+
+def _render_dashboard_for_ts(ts, s_id, user_id, is_previous_session=False):
+    """Shared dashboard view-model builder for live RAM sessions and saved DB sessions."""
     score = calculate_mock_score(ts)
     answers = ts.get('answers', [])
     questions = []
-    
-    # Calculate actual emotion distribution from expression_data
+
     expression_data = ts.get('expression_data', [])
-    
-    # STRICT FILTER: If no answers have been recorded yet (just started), 
-    # ignore all "reading time" expressions to show a clean slate.
     if not answers or len([a for a in answers if a]) == 0:
-        expression_data = [] # Force empty if no answers yet
+        expression_data = []
 
     emotion_counts = {'Happy': 0, 'Neutral': 0, 'Nervous': 0}
-    
-    if expression_data and len(expression_data) > 0:
-        valid_expressions = 0
-        for expr in expression_data:
-            emo = expr.get('emotion', 'Neutral').capitalize() # Ensure capitalized
-            
-            # Strict mapping as per user request
-            if emo == 'Happy':
-                emotion_counts['Happy'] += 1
-                valid_expressions += 1
-            elif emo == 'Neutral':
-                emotion_counts['Neutral'] += 1
-                valid_expressions += 1
-            elif emo == 'Nervous':
-                emotion_counts['Nervous'] += 1
-                valid_expressions += 1
-            else:
-                # Map other negative emotions (Sad, Fear, Anger, Disgust) to Nervous
-                # per standard emotional profiling in this context
-                # or we could ignore them if strict mapping is required.
-                # Assuming "emotional nervousness" covers negative stress indicators.
-                emotion_counts['Nervous'] += 1
-                valid_expressions += 1
-        
-        total_expressions = valid_expressions # Use counted valid ones
-        
-        # Only calculate percentages if we have expressions
-        if total_expressions > 0:
-            happy_pct = round((emotion_counts.get('Happy', 0) / total_expressions * 100))
-            neutral_pct = round((emotion_counts.get('Neutral', 0) / total_expressions * 100))
-            nervous_pct = round((emotion_counts.get('Nervous', 0) / total_expressions * 100))
-            
-            # Ensure they sum to 100 (distribute remainder to largest)
-            total_pct = happy_pct + neutral_pct + nervous_pct
-            if total_pct != 100 and total_pct != 0:
-                 # simple adjustment if needed, but rounding usually suffices for display
-                 pass
-
-            emotion_percentages = {
-                'Happy': happy_pct,
-                'Neutral': neutral_pct,
-                'Nervous': nervous_pct,
-            }
+    for expr in expression_data:
+        emo = (expr.get('emotion') or 'Neutral').capitalize() if isinstance(expr, dict) else 'Neutral'
+        if emo in ('Happy', 'Surprise'):
+            emotion_counts['Happy'] += 1
+        elif emo == 'Neutral':
+            emotion_counts['Neutral'] += 1
         else:
-            # Fallback to zeros if no valid expressions
-            emotion_percentages = {'Happy': 0, 'Neutral': 0, 'Nervous': 0}
+            emotion_counts['Nervous'] += 1
+
+    total_expressions = sum(emotion_counts.values())
+    if total_expressions > 0:
+        emotion_percentages = {
+            'Happy': round(emotion_counts['Happy'] / total_expressions * 100),
+            'Neutral': round(emotion_counts['Neutral'] / total_expressions * 100),
+            'Nervous': round(emotion_counts['Nervous'] / total_expressions * 100),
+        }
     else:
-        # No expression data - show all zeros
         emotion_percentages = {'Happy': 0, 'Neutral': 0, 'Nervous': 0}
-    
-    print(f"\n😊 EMOTION DATA:")
-    print(f"   Total expressions captured: {len(expression_data)}")
-    print(f"   Emotion counts: {emotion_counts}")
-    print(f"   Emotion percentages: {emotion_percentages}")
-    
-    # Get total and answered questions (excluding followup)
-    # Count ALL questions (including followups) for the display to show X/15
-    total_questions_with_followups = len(ts.get('questions', []))
-    total_questions = total_questions_with_followups  # Show all 15, not just 10
-    answered_questions = len([a for a in answers if a and a.get('text')])
+
+    total_questions = len(ts.get('questions', []))
+    answered_questions = len([a for a in answers if a and (isinstance(a, dict) and a.get('text') or isinstance(a, str) and a.strip())])
 
     for i, q_text in enumerate(ts.get('questions', [])):
         if q_text == "__FOLLOWUP__":
             continue
-            
         user_ans = None
         evaluation = None
-        
-        # Safe access to answers
         if i < len(answers) and answers[i]:
             ans_obj = answers[i]
-            
-            # 1. If it's a string, try to parse it as dict
             if isinstance(ans_obj, str):
                 try:
-                    # Try interpreting python literal (e.g. "{'key': 'val'}")
                     ans_obj = ast.literal_eval(ans_obj)
-                except:
-                    # If failed, maybe it's just a string answer?
+                except Exception:
                     pass
-            
-            # 2. If it's a dict (either originally or parsed)
             if isinstance(ans_obj, dict):
                 user_ans = ans_obj.get('text', '')
-                # Extract evaluation if available
-                if 'evaluation' in ans_obj:
-                    evaluation = ans_obj['evaluation']
-                    # Ensure score is in evaluation dict (might be at top level)
+                if 'evaluation' in ans_obj and isinstance(ans_obj['evaluation'], dict):
+                    evaluation = dict(ans_obj['evaluation'])
                     if 'score' not in evaluation and 'score' in ans_obj:
                         evaluation['score'] = ans_obj['score']
                 else:
-                    # Flatten keys - create evaluation dict from top-level keys
                     evaluation = {
                         'score': ans_obj.get('score'),
                         'comment': ans_obj.get('comment'),
-                        'improved_answer': ans_obj.get('improved_answer')
+                        'improved_answer': ans_obj.get('improved_answer'),
                     }
             else:
-                # Fallback: Just the string content
                 user_ans = str(ans_obj)
-        
-        questions.append({
-            "text": q_text,
-            "user_answer": user_ans,
-            "evaluation": evaluation
-        })
-    
-    print(f"\n📊 DASHBOARD DATA for {len(questions)} questions:")
-    for i, q in enumerate(questions):
-        print(f"  Q{i+1}: {q['text'][:50]}...")
-        print(f"       Answer: {'Yes' if q['user_answer'] else 'No'}")
-        print(f"       Evaluation: {q['evaluation']}")
-    
-    # ---------------------------------------------------------
-    # EMOTION TRENDS CALCULATION (Per Question)
-    # ---------------------------------------------------------
-    emotion_trends = []
-    expressions = ts.get('expression_data', [])
-    
-    # Sort expressions by timestamp just in case
-    expressions.sort(key=lambda x: x.get('timestamp', ''))
+        questions.append({"text": q_text, "user_answer": user_ans, "evaluation": evaluation})
 
+    emotion_trends = []
+    expressions_sorted = sorted(
+        [e for e in ts.get('expression_data', []) if isinstance(e, dict)],
+        key=lambda x: x.get('timestamp', ''),
+    )
     last_end_time = ts.get('start_time')
-    
-    for i, ans in enumerate(answers):
-        if not ans:
-            # If no answer and question index > current index, it's a future question -> None
-            # If it's a skipped question in the past, maybe 0?
-            # For simplicity, if we don't have an answer, let's treat it as "no data" (null) for the graph
-            # so the line breaks or stops, rather than dropping to 0.
+    for ans in answers:
+        if not ans or not isinstance(ans, dict):
             emotion_trends.append({'Happy': None, 'Neutral': None, 'Nervous': None})
             continue
-
-        # Determine time window for this question
-        # Start: End of previous question (or session start)
-        # End: Timestamp of current answer
         current_end_time = ans.get('timestamp')
-        
-        # Filter expressions in this window
         relevant_exprs = []
         if last_end_time and current_end_time:
             relevant_exprs = [
-                e for e in expressions 
+                e for e in expressions_sorted
                 if e.get('timestamp') and last_end_time <= e.get('timestamp') <= current_end_time
             ]
-        
-        # Calculate Averages
         if relevant_exprs:
-            # Initialize sums
-            h_sum = n_sum = nerv_sum = 0
-            count = len(relevant_exprs)
-            
+            h_sum = n_sum = nerv_sum = 0.0
+            cnt = len(relevant_exprs)
             for e in relevant_exprs:
-                emo = e.get('emotion', '').lower()
+                emo = (e.get('emotion') or '').lower()
                 conf = float(e.get('confidence', 0))
-                
                 if emo == 'happy':
                     h_sum += conf
                 elif emo == 'neutral':
                     n_sum += conf
                 else:
-                    # Sad, Angry, Fear, Surprise -> Nervous
                     nerv_sum += conf
-            
             emotion_trends.append({
-                'Happy': round(h_sum / count, 1),
-                'Neutral': round(n_sum / count, 1),
-                'Nervous': round(nerv_sum / count, 1)
+                'Happy': round(h_sum / cnt, 1),
+                'Neutral': round(n_sum / cnt, 1),
+                'Nervous': round(nerv_sum / cnt, 1),
             })
+        elif emotion_trends:
+            emotion_trends.append(emotion_trends[-1])
         else:
-            # No data for this segment -> Fallback to previous or 0
-            if emotion_trends:
-                emotion_trends.append(emotion_trends[-1]) # Repeat last
-            else:
-                emotion_trends.append({'Happy': 0, 'Neutral': 0, 'Nervous': 0})
-        
-        # Update start time for next question
+            emotion_trends.append({'Happy': 0, 'Neutral': 0, 'Nervous': 0})
         last_end_time = current_end_time
-    
-    # Fetch previous sessions for the dropdown
-    previous_sessions_raw = InterviewSession.query.filter_by(user_id=session['user_id']).order_by(InterviewSession.start_time.desc()).limit(10).all()
-    
-    # Filter sessions to only include those with actual saved files
-    user_folder = os.path.join(SESSIONS_FOLDER, f"user_{session['user_id']}")
+
+    previous_sessions_raw = InterviewSession.query.filter_by(user_id=user_id).order_by(InterviewSession.start_time.desc()).limit(10).all()
+    user_folder = os.path.join(SESSIONS_FOLDER, f"user_{user_id}")
     previous_sessions = []
-    
     for s in previous_sessions_raw:
-        # Check if files exist (support both old flat structure and new folder structure)
-        # 1. New structure: sessions/user_X/SESSION_ID/SESSION_ID.json
-        new_json_path = os.path.join(user_folder, s.session_key, f"{s.session_key}.json")
-        new_txt_path = os.path.join(user_folder, s.session_key, "session_transcript.txt")
-        
-        # 2. Old structure: sessions/user_X/SESSION_ID.json
-        old_json_path = os.path.join(user_folder, f"{s.session_key}.json")
-        old_txt_path = os.path.join(user_folder, f"{s.session_key}_report.txt")
-        
-        if os.path.exists(new_json_path) or os.path.exists(new_txt_path) or \
-           os.path.exists(old_json_path) or os.path.exists(old_txt_path):
+        candidates = [
+            os.path.join(user_folder, s.session_key, f"{s.session_key}.json"),
+            os.path.join(user_folder, s.session_key, "session_transcript.txt"),
+            os.path.join(user_folder, f"{s.session_key}.json"),
+            os.path.join(user_folder, f"{s.session_key}_report.txt"),
+        ]
+        if any(os.path.exists(p) for p in candidates):
             previous_sessions.append(s)
-    
-    # Prepare historical data for the Progress Graph (Oldest -> Newest)
-    # We take the same sessions but reverse them for the chart
+
     progress_data = []
     session_counter = 1
-    
     for s in reversed(previous_sessions):
         if s.overall_score is not None:
-             # Calculate QA Average from answers
-             answers = s.answers
-             qa_scores = [a.score for a in answers if a.score is not None]
-             qa_avg = round(sum(qa_scores) / len(qa_scores)) if qa_scores else 0
-             
-             # Calculate Emotion Score from expressions
-             expressions = s.expressions
-             if expressions:
-                 happy_count = sum(1 for e in expressions if e.emotion and e.emotion.capitalize() == 'Happy')
-                 neutral_count = sum(1 for e in expressions if e.emotion and e.emotion.capitalize() == 'Neutral')
-                 nervous_count = sum(1 for e in expressions if e.emotion and e.emotion.capitalize() in ['Nervous', 'Sad', 'Angry', 'Fear'])
-                 total = happy_count + neutral_count + nervous_count
-                 
-                 if total > 0:
-                     # Same logic as live scoring: Happy adds points, Nervous subtracts
-                     happy_pct = (happy_count / total) * 100
-                     nervous_pct = (nervous_count / total) * 100
-                     emotion_impact = happy_pct - nervous_pct
-                     # Scale to 0-100 for display (emotion_impact is -100 to +100)
-                     emotion_score = round(max(0, min(100, 50 + emotion_impact / 2)))
-                 else:
-                     emotion_score = 50  # Neutral default
-             else:
-                 emotion_score = 50
-             
-             progress_data.append({
-                 'date': f'Session {session_counter}',
-                 'score': round(s.overall_score),
-                 'qa_avg': qa_avg,
-                 'emotion_score': emotion_score,
-                 'warnings': s.warnings or 0,
-                 'session_key': s.session_key
-             })
-             session_counter += 1
-             
-    # If explicit current session score isn't in DB yet (it might not be if just running), 
-    # we can append the current live score to show "Current" at the end
-    # Check if current session ID is in the list
+            qa_scores = [a.score for a in s.answers if a.score is not None]
+            qa_avg = round(sum(qa_scores) / len(qa_scores)) if qa_scores else 0
+            exprs = s.expressions
+            if exprs:
+                happy_c = sum(1 for e in exprs if e.emotion and e.emotion.capitalize() == 'Happy')
+                neutral_c = sum(1 for e in exprs if e.emotion and e.emotion.capitalize() == 'Neutral')
+                nervous_c = sum(1 for e in exprs if e.emotion and e.emotion.capitalize() in ['Nervous', 'Sad', 'Angry', 'Fear'])
+                tot = happy_c + neutral_c + nervous_c
+                emotion_score = round(max(0, min(100, 50 + (((happy_c / tot) * 100) - ((nervous_c / tot) * 100)) / 2))) if tot > 0 else 50
+            else:
+                emotion_score = 50
+            progress_data.append({
+                'date': f'Session {session_counter}',
+                'score': round(s.overall_score),
+                'qa_avg': qa_avg,
+                'emotion_score': emotion_score,
+                'warnings': s.warnings or 0,
+                'session_key': s.session_key,
+            })
+            session_counter += 1
+
     if not any(d['session_key'] == s_id for d in progress_data):
         progress_data.append({
             'date': f'Session {session_counter}',
             'score': round(score['overall_score']),
             'qa_avg': round(score['qa_average']),
-            'emotion_score': round(max(0, min(100, 50 + score['emotion_score'] / 2))),  # Scale emotion_score
+            'emotion_score': round(max(0, min(100, 50 + score['emotion_score'] / 2))),
             'warnings': ts.get('warnings', 0),
-            'session_key': s_id
+            'session_key': s_id,
         })
-    
-    
-    
-    
-    return render_template('dashboard.html',
-                           test_session=ts,
-                           test_session_key=s_id,
-                           score=score,
-                           questions=questions,
-                           emotion_percentages=emotion_percentages,
-                           total_questions=total_questions,
-                           answered_questions=answered_questions,
-                           emotion_trends=emotion_trends,
-                           previous_sessions=previous_sessions,
-                           progress_data=progress_data)
+
+    return render_template(
+        'dashboard.html',
+        test_session=ts,
+        test_session_key=s_id,
+        score=score,
+        questions=questions,
+        emotion_percentages=emotion_percentages,
+        total_questions=total_questions,
+        answered_questions=answered_questions,
+        emotion_trends=emotion_trends,
+        previous_sessions=previous_sessions,
+        progress_data=progress_data,
+        is_previous_session=is_previous_session,
+    )
+
+
+@app.route('/dashboard')
+def dashboard():
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+
+    user_id = session['user_id']
+    s_id = session.get('test_session_id')
+    if s_id and s_id in test_sessions:
+        return _render_dashboard_for_ts(test_sessions[s_id], s_id, user_id, is_previous_session=False)
+
+    latest = InterviewSession.query.filter_by(user_id=user_id).order_by(InterviewSession.start_time.desc()).first()
+    if latest:
+        ts = _load_ts_from_db(latest)
+        return _render_dashboard_for_ts(ts, latest.session_key, user_id, is_previous_session=True)
+
+    flash('Start an interview session to view your dashboard.', 'info')
+    return redirect(url_for('test_setup'))
 
 
 @app.route('/view-session/<int:session_id>')
 def view_session(session_id):
     if 'user_id' not in session:
         return redirect(url_for('login'))
-    
+
     user_id = session['user_id']
-    
-    # Get session from database
     db_session = InterviewSession.query.filter_by(id=session_id, user_id=user_id).first()
     if not db_session:
         flash('Session not found!', 'error')
-        return redirect(url_for('home'))
-    
-    # Parse the saved data
-    try:
-        session_data = json.loads(db_session.session_data) if db_session.session_data else {}
-        answers_data = json.loads(db_session.answers) if db_session.answers else []
-        questions_data = json.loads(db_session.questions) if db_session.questions else []
-        expression_data = json.loads(db_session.expression_data) if db_session.expression_data else []
-    except:
-        session_data = {}
-        answers_data = []
-        questions_data = []
-        expression_data = []
-    
-    # Calculate emotion distribution from expression_data
-    # Map to 3 categories: Happy (Happy+Surprise), Neutral, Nervous (Sad+Anger+Disgust+Fear)
-    emotion_counts = {'Happy': 0, 'Neutral': 0, 'Nervous': 0}
-    
-    # Only count emotions if there's actual expression data
-    if expression_data and len(expression_data) > 0:
-        for expr in expression_data:
-            if isinstance(expr, dict):
-                raw_emotion = expr.get('emotion', 'Neutral')
-            else:
-                raw_emotion = 'Neutral'
-            
-            # Map to 3 categories based on user requirements
-            if raw_emotion in ['Happy', 'Surprise']:
-                emotion_counts['Happy'] += 1
-            elif raw_emotion == 'Neutral':
-                emotion_counts['Neutral'] += 1
-            else:  # Sad, Anger, Disgust, Fear -> Nervous
-                emotion_counts['Nervous'] += 1
-        
-        total_expressions = sum(emotion_counts.values())
-        if total_expressions > 0:
-            # Calculate percentages for 3 emotions
-            emotion_percentages = {
-                'Happy': round((emotion_counts['Happy'] / total_expressions) * 100),
-                'Neutral': round((emotion_counts['Neutral'] / total_expressions) * 100),
-                'Nervous': round((emotion_counts['Nervous'] / total_expressions) * 100)
-            }
-        else:
-            emotion_percentages = {'Happy': 0, 'Neutral': 0, 'Nervous': 0}
-    else:
-        # If no expression data, show all zeros
-        emotion_percentages = {'Happy': 0, 'Neutral': 0, 'Nervous': 0}
-    
-    # ... (previous code) ...
-    
-    # Format answers and questions - fetch from Answer model for accurate data
-    total_questions = len(questions_data)
-    
-    # Fetch all answers from database for this session
-    db_answers = Answer.query.filter_by(session_id=session_id).order_by(Answer.question_index).all()
-    answer_dict = {ans.question_index: ans for ans in db_answers}
+        return redirect(url_for('interview_history'))
 
-    # Reconstruct TS object for calculate_mock_score
-    ts_reconstructed = {
-        'answers': [],
-        'questions': questions_data,
-        'warnings': db_session.warnings or 0,
-        'warning_details': json.loads(db_session.warning_details) if db_session.warning_details else [],
-        'expression_data': [],
-        'start_time': db_session.start_time.isoformat() if db_session.start_time else None,
-        'end_time': db_session.end_time.isoformat() if db_session.end_time else datetime.now().isoformat()
-    }
-
-    # Populate answers list for TS (needs to match indexes)
-    # We need to ensure the list is long enough for all questions
-    ts_answers = [None] * len(questions_data)
-    
-    for i in range(len(questions_data)):
-        ans = answer_dict.get(i)
-        if ans:
-            ts_answers[i] = {
-                'text': ans.answer_text,
-                'score': ans.score,
-                'evaluation': {
-                    'comment': ans.evaluation_comment,
-                    'improved_answer': ans.suggested_improved_answer
-                }
-            }
-        else:
-            ts_answers[i] = None # Or empty dict
-            
-    ts_reconstructed['answers'] = ts_answers
-
-    # Populate expression data
-    # expression_data variable already loaded at top of function
-    ts_reconstructed['expression_data'] = expression_data
-
-    # CALL SHARED SCORING FUNCTION
-    print(f"🔄 Recalculating score for View Session {session_id}")
-    print(f"   Warnings: {ts_reconstructed['warnings']}")
-    
-    calculated_score = calculate_mock_score(ts_reconstructed)
-    
-    print(f"   Calculated Penalty: {calculated_score.get('warning_penalty', 0)}")
-    print(f"   Calculated Overall: {calculated_score.get('overall_score', 0)}")
-
-    # Use the calculated score object
-    score = calculated_score
-    
-    # For UI compatibility, ensure fields match what template expects
-    # calculate_mock_score returns 'warning_breakdown', 'tips', etc.
-    # We might need to map some fields if template uses different names
-    # Template uses: score.overall_score, score.qa_average, score.emotion_score, score.warnings, score.warning_penalty
-
-    # Extract useful metrics for the rest of the view
-    overall_score = score['overall_score']
-    qa_average = score['qa_average']
-    warning_penalty = score.get('warning_penalty', 0)
-    warnings = score['warnings']
-    answered_questions = score['answered_questions']
-    
-    # Recalculate Emotion Percentages for the Graph (kept for display)
-    # Map to 3 categories: Happy, Neutral, Nervous
-    emotion_counts = {'Happy': 0, 'Neutral': 0, 'Nervous': 0}
-    if expression_data:
-        for expr in expression_data:
-            val = expr.get('emotion', 'Neutral')
-            if val in ['Happy', 'Surprise']:
-                emotion_counts['Happy'] += 1
-            elif val == 'Neutral':
-                emotion_counts['Neutral'] += 1
-            else:
-                emotion_counts['Nervous'] += 1
-                
-    total_expr = sum(emotion_counts.values()) or 1
-    emotion_percentages = {
-        'Happy': round((emotion_counts['Happy'] / total_expr) * 100),
-        'Neutral': round((emotion_counts['Neutral'] / total_expr) * 100),
-        'Nervous': round((emotion_counts['Nervous'] / total_expr) * 100)
-    }
-
-    # Prepare questions list for template
-    questions = []
-    for i, q_text in enumerate(questions_data):
-        if q_text == "__FOLLOWUP__":
-            continue
-        
-        db_answer = answer_dict.get(i)
-        user_ans = {
-            "text": db_answer.answer_text if db_answer else "",
-            "score": db_answer.score if db_answer else None,
-            "evaluation": {
-                 "comment": db_answer.evaluation_comment,
-                 "improved_answer": db_answer.suggested_improved_answer
-            } if db_answer and db_answer.score is not None else None
-        }
-        
-        questions.append({
-            "text": q_text, 
-            "user_answer": user_ans.get("text"),
-            "evaluation": user_ans.get("evaluation")
-        })
-
-    # Calculate emotion trends for graph (per-question emotion averages)
-    emotion_trends = []
-    for i in range(total_questions):
-        # Get all expressions for this question
-        question_expressions = [expr for expr in expressions_data if expr.get('question_index') == i]
-        
-        if question_expressions:
-            # Calculate average emotions for this question
-            happy_sum = sum(1 for e in question_expressions if e.get('emotion') == 'Happy')
-            neutral_sum = sum(1 for e in question_expressions if e.get('emotion') == 'Neutral')
-            nervous_sum = sum(1 for e in question_expressions if e.get('emotion') == 'Nervous')
-            total = len(question_expressions)
-            
-            emotion_trends.append({
-                'Happy': round((happy_sum / total) * 100, 1) if total > 0 else 0,
-                'Neutral': round((neutral_sum / total) * 100, 1) if total > 0 else 0,
-                'Nervous': round((nervous_sum / total) * 100, 1) if total > 0 else 0
-            })
-        else:
-            # No expression data for this question
-            emotion_trends.append({'Happy': 0, 'Neutral': 0, 'Nervous': 0})
-    
-    return render_template('dashboard.html',
-                           test_session=session_data,
-                           test_session_key=f"view-{session_id}",
-                           score=score,
-                           questions=questions,
-                           emotion_percentages=emotion_percentages,
-                           emotion_trends=emotion_trends,
-                           total_questions=total_questions,
-                           answered_questions=answered_questions,
-                           is_previous_session=True)
+    ts = _load_ts_from_db(db_session)
+    return _render_dashboard_for_ts(ts, db_session.session_key, user_id, is_previous_session=True)
 
 
 @app.route('/interview-history')
@@ -3015,31 +2607,22 @@ def get_emotion_data():
     # Calculate emotion distribution from expression_data
     expression_data = ts.get('expression_data', [])
     emotion_counts = {'Happy': 0, 'Nervous': 0}  # Only 2 categories now
-    
-    if expression_data and len(expression_data) > 0:
+    emotion_percentages = {'Happy': 0, 'Nervous': 0}
+
+    if expression_data:
         for expr in expression_data:
             emo = expr.get('emotion', 'Nervous')
-            # Map ANY old emotion to our new 2-category system
             if emo == 'Happy':
                 emotion_counts['Happy'] += 1
             else:
-                # Everything else (Neutral, Sad, Angry, Nervous, etc.) → Nervous
                 emotion_counts['Nervous'] += 1
-        
+
         total_expressions = sum(emotion_counts.values())
-        
         if total_expressions > 0:
-            # Calculate percentages
-            happy_pct = round((emotion_counts.get('Happy', 0) / total_expressions * 100))
-            nervous_pct = round((emotion_counts.get('Nervous', 0) / total_expressions * 100))
-            
             emotion_percentages = {
-                'Happy': happy_pct,
-                'Nervous': nervous_pct,
+                'Happy': round((emotion_counts['Happy'] / total_expressions) * 100),
+                'Nervous': round((emotion_counts['Nervous'] / total_expressions) * 100),
             }
-        else:
-            emotion_percentages = {'Happy': 0, 'Nervous': 0}
-            emotion_percentages = {'Happy': 0, 'Nervous': 0}
     
     total_questions = len(ts.get('questions', []))
     answered_questions = len([a for a in answers if a and a.get('text')])
@@ -3091,8 +2674,8 @@ def upload_avatar():
     if file.filename == '':
         return jsonify({'error': 'No file selected'}), 400
     
-    # Create uploads directory if it doesn't exist
-    upload_dir = os.path.join(app.root_path, 'static', 'uploads', 'avatars')
+    # Save avatar in app.static_folder so inject_previous_sessions finds it
+    upload_dir = os.path.join(app.static_folder, 'uploads', 'avatars')
     os.makedirs(upload_dir, exist_ok=True)
     
     # Save file as user_<id>.png
@@ -3269,11 +2852,17 @@ Focus on:
 Respond ONLY with valid JSON in this exact format:
 {"emotion": "Happy|Neutral|Nervous", "confidence": 0.0-1.0, "reasoning": "brief 1-sentence explanation"}"""
 
-        # Call Gemini Vision API
-        import base64
-        
+        if not os.getenv("GOOGLE_API_KEY"):
+            return jsonify({
+                'emotion': current_emotion or 'Neutral',
+                'confidence': 0.7,
+                'reasoning': 'Using local ResEmoteNet prediction (cloud vision key not configured).',
+                'source': 'resemotenet_local',
+                'agrees_with_model': True if current_emotion else None,
+            }), 200
+
         # Configure Gemini with vision model
-        vision_model = genai.GenerativeModel('gemini-1.5-flash')
+        vision_model = genai.GenerativeModel('gemini-2.0-flash')
         
         # Prepare image for Gemini
         image_part = {
@@ -3601,20 +3190,15 @@ def ai_coach_chat():
             "content": msg.content
         })
         
-    # 4. Call Local Ollama (mistral)
+    # 4. Call Local Ollama via rag_engine (auto-started, best cached model)
     try:
-        response = requests.post(
-            'http://localhost:11434/api/chat',
-            json={
-                "model": "mistral",
-                "messages": messages_payload,
-                "stream": False
-            },
-            timeout=60
+        ai_message = rag_engine.llm.chat(
+            messages_payload,
+            temperature=0.45,
+            expect_json=False,
+            timeout=60.0,
+            num_predict=512,
         )
-        response.raise_for_status()
-        resp_data = response.json()
-        ai_message = resp_data.get('message', {}).get('content', '')
         
         # 5. Save AI response to DB
         if ai_message:
@@ -3738,6 +3322,8 @@ def sitemap():
 
 @app.route('/reset-db')
 def reset_db_route():
+    if os.getenv("FLASK_ALLOW_RESET_DB") != "1":
+        return jsonify({'error': 'Forbidden'}), 403
     try:
         db.drop_all()
         db.create_all()

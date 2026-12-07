@@ -139,14 +139,114 @@ footer.closing {
 #capabilities {
   background: var(--p-inv-bg);
   border-top: 1px solid var(--line);
+  scroll-margin-top: var(--nav);
 }
 
 #capabilities .panel {
-  --p-h: 210px;
+  --p-h: 192px;
+  min-height: var(--p-h);
+  height: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background-color: #132027;
+  background-image:
+    radial-gradient(85% 95% at 14% 0%, rgba(46, 196, 214, 0.14), transparent 68%),
+    radial-gradient(70% 85% at 96% 100%, rgba(46, 196, 214, 0.08), transparent 72%);
+  border: 1px solid rgba(237, 244, 246, 0.10);
 }
 
-#capabilities .panel .ui-panel {
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+#capabilities .panel::before {
+  display: none;
+}
+
+#capabilities .panel::after {
+  box-shadow: inset 0 1px 0 rgba(237, 244, 246, 0.06);
+}
+
+#capabilities .stage {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  --fx-bg: #0c151a;
+  --fx-surface: #132027;
+  --fx-ink: #edf4f6;
+  --fx-muted: #93a8b2;
+  --fx-accent: #2ec4d6;
+  --fx-accent-ink: #0c151a;
+}
+
+#capabilities .mm-cap-card {
+  width: 100%;
+  max-width: 320px;
+  min-height: 144px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border: 1px solid rgba(237, 244, 246, 0.12);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.34);
+}
+
+#capabilities .mm-cap-stat {
+  flex: 1;
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+  align-content: space-between;
+}
+
+#capabilities .mm-cap-stat .ui-stat__line {
+  margin-top: 0;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+#capabilities .mm-cap-meter {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(237, 244, 246, 0.10);
+  overflow: hidden;
+}
+
+#capabilities .mm-cap-meter > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #1797a6, #2ec4d6);
+}
+
+#capabilities .mm-cap-chat {
+  min-height: 0;
+  padding: 14px 16px 16px;
+  display: grid;
+  gap: 10px;
+}
+
+#capabilities .mm-cap-chat__foot {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--u-muted);
+  font-family: var(--font-mono);
+}
+
+#capabilities .mm-cap-checks {
+  padding-bottom: 6px;
+}
+
+#capabilities .mm-cap-checks .ui-check__label::after {
+  display: none;
+}
+
+#capabilities .mm-cap-checks .ui-check.is-done .ui-check__label {
+  color: var(--u-ink);
+}
+
+#capabilities .mm-cap-checks .ui-check.is-done .ui-check__box {
+  background: var(--u-accent);
+  color: var(--u-accent-ink);
 }
 
 /* Compact Taste Footer */
@@ -207,7 +307,7 @@ footer.closing .closing__links {
     <a class="nav__logo" href="#top"><span class="mark" data-mark="ring" aria-hidden="true"></span>VoxHire</a>
     <nav class="nav__links" aria-label="Main">
       <div class="nav__item"><a class="nav__link" href="#capabilities">Modules</a></div>
-      <div class="nav__item"><a class="nav__link" href="#start">Account</a></div>
+      <div class="nav__item"><a class="nav__link" href="{{ url_for('settings') if session.get('user_id') else url_for('signup') }}">Account</a></div>
     </nav>
     <div class="nav__actions">
       {% if session.get('user_id') %}
@@ -286,43 +386,59 @@ footer.closing .closing__links {
           <h3>Expression tracking</h3>
           <p>Monitors facial composure and eye contact live while you speak.</p>
           <div class="panel">
-            <div class="stage"><div class="at-rise fit" style="--fit-max:320px;--ax:max(16px, 50% - 160px);--ay:20px">
-              <div class="ui ui-panel ui-stat" data-ui="stat">
-                <div class="ui-stat__head">
-                  <div class="ui-stat__top"><span class="ui-stat__label">Composure stability</span></div>
-                  <div class="ui-stat__line"><span class="ui-stat__num">91%</span></div>
+            <div class="stage">
+              <div class="ui ui-panel ui-stat mm-cap-card">
+                <div class="ui-stat__head mm-cap-stat">
+                  <div class="ui-stat__top">
+                    <span class="ui-stat__label">Composure stability</span>
+                    <span class="ui-chip ui-chip--accent">Live</span>
+                  </div>
+                  <div class="ui-stat__line">
+                    <span class="ui-stat__num">91%</span>
+                    <span class="ui-stat__sub">Eye contact steady</span>
+                  </div>
+                  <div class="mm-cap-meter" aria-hidden="true"><span style="width: 91%"></span></div>
                 </div>
               </div>
-            </div></div>
+            </div>
           </div>
         </article>
         <article class="card card--row card--open span-4">
           <h3>Answer coaching</h3>
           <p>Grades spoken responses per question with concrete suggestions.</p>
           <div class="panel">
-            <div class="stage"><div class="at-rise fit" style="--fit-max:320px;--ax:max(16px, 50% - 160px);--ay:18px">
-              <div class="ui ui-panel ui-chat" data-ui="chat">
-                <div class="ui-head"><div class="ui-title">AI Career Coach</div></div>
-                <div class="ui-chat__body">
+            <div class="stage">
+              <div class="ui ui-panel ui-chat mm-cap-card">
+                <div class="ui-head">
+                  <div class="ui-title">AI Career Coach</div>
+                  <span class="ui-spacer"></span>
+                  <span class="ui-meta">8.6 / 10</span>
+                </div>
+                <div class="ui-chat__body mm-cap-chat">
                   <div class="ui-msg ui-msg--bot"><span class="ui-chat__answer">Quantify latency gains before walking through implementation details.</span></div>
+                  <div class="mm-cap-chat__foot">Structure &amp; clarity feedback</div>
                 </div>
               </div>
-            </div></div>
+            </div>
           </div>
         </article>
         <article class="card card--row card--open span-4">
           <h3>Resume &amp; PDF export</h3>
           <p>Extracts prompts from your resume and exports structured reports.</p>
           <div class="panel">
-            <div class="stage"><div class="at-rise fit" style="--fit-max:320px;--ax:max(16px, 50% - 160px);--ay:18px">
-              <div class="ui ui-panel ui-checks" data-ui="checklist">
-                <div class="ui-checks__head"><div class="ui-title">Session export</div></div>
-                <ul class="ui-checks__list">
+            <div class="stage">
+              <div class="ui ui-panel ui-checks mm-cap-card">
+                <div class="ui-checks__head">
+                  <div class="ui-title">Session export</div>
+                  <span class="ui-spacer"></span>
+                  <span class="ui-meta">Ready</span>
+                </div>
+                <ul class="ui-checks__list mm-cap-checks">
                   <li class="ui-check is-done"><span class="ui-check__box"><svg viewBox="0 0 16 16"><path d="m4.5 8.2 2.3 2.3 4.7-5"/></svg></span><span class="ui-check__label">Resume questions parsed</span></li>
                   <li class="ui-check is-done"><span class="ui-check__box"><svg viewBox="0 0 16 16"><path d="m4.5 8.2 2.3 2.3 4.7-5"/></svg></span><span class="ui-check__label">PDF summary exported</span></li>
                 </ul>
               </div>
-            </div></div>
+            </div>
           </div>
         </article>
       </div>
