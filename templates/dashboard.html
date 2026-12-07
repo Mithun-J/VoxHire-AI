@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Analytics Dashboard – MockMate AI{% endblock %}
+{% block title %}Analytics Dashboard – VoxHire AI{% endblock %}
 
 {% block head %}
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -238,7 +238,7 @@
                     class="w-16 h-16 object-contain hover:scale-110 transition-transform">
                 <div
                     class="font-extrabold text-2xl tracking-tight text-[#1f3038] dark:text-[#eef4f6] leading-none relative -top-0.5">
-                    MockMate AI</div>
+                    VoxHire AI</div>
             </div>
 
             <!-- Nav Items -->
@@ -927,8 +927,8 @@
 
         function toggleDarkMode() {
             const nextDark = !document.documentElement.classList.contains('dark');
-            if (window.applyMockMateTheme) {
-                window.applyMockMateTheme(nextDark);
+            if (window.applyVoxHireTheme) {
+                window.applyVoxHireTheme(nextDark);
             } else {
                 document.documentElement.classList.toggle('dark', nextDark);
                 localStorage.setItem('darkMode', nextDark);

@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>MockMate: AI mock interviews with live feedback</title>
+<title>VoxHire: AI mock interviews with live feedback</title>
 <meta name="description" content="Practice technical and behavioral interviews on camera with real-time emotion tracking, structured scoring, and PDF session reports.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="MockMate: AI mock interviews with live feedback">
+<meta property="og:title" content="VoxHire: AI mock interviews with live feedback">
 <meta property="og:description" content="Practice mock interviews on camera with real-time emotion tracking and structured answer evaluation.">
 <link rel="icon" href="{{ url_for('static', filename='images/app_icon.png') }}" type="image/png">
 <meta name="theme-color" content="#0c151a">
@@ -203,7 +203,7 @@ footer.closing .closing__links {
 <header class="nav nav--centre">
   <div class="wrap nav__bar">
     <a class="skip-link" href="#top">Skip to content</a>
-    <a class="nav__logo" href="#top"><span class="mark" data-mark="ring" aria-hidden="true"></span>MockMate</a>
+    <a class="nav__logo" href="#top"><span class="mark" data-mark="ring" aria-hidden="true"></span>VoxHire</a>
     <nav class="nav__links" aria-label="Main">
       <div class="nav__item"><a class="nav__link" href="#capabilities">Modules</a></div>
       <div class="nav__item"><a class="nav__link" href="#start">Account</a></div>
@@ -242,7 +242,7 @@ footer.closing .closing__links {
           </dl>
         </div>
 
-        <div class="hero__media mm-stage span-6 start-7" role="img" aria-label="MockMate workspace preview showing session tracks and composite scoring">
+        <div class="hero__media mm-stage span-6 start-7" role="img" aria-label="VoxHire workspace preview showing session tracks and composite scoring">
           <div class="ui ui-panel ui-win" data-ui="window" data-open="Active" data-work="Scoring" data-done="Saved">
             <div class="ui-win__bar">
               <span class="ui-dots" aria-hidden="true"><i></i><i></i><i></i></span>
@@ -334,14 +334,14 @@ footer.closing .closing__links {
     <div class="closing__links">
       <div class="grid">
         <div class="span-6 stack-4">
-          <a class="nav__logo" href="#top"><span class="mark" data-mark="ring" aria-hidden="true"></span>MockMate</a>
+          <a class="nav__logo" href="#top"><span class="mark" data-mark="ring" aria-hidden="true"></span>VoxHire</a>
           <p class="footer__lede">Local AI interview studio for resume rounds, live expression tracking, and feedback.</p>
         </div>
         <div class="span-3 footer__col"><h3>Studio</h3><ul><li><a href="#capabilities">Modules</a></li><li><a href="{{ url_for('login') }}">Sign in</a></li></ul></div>
         <div class="span-3 footer__col"><h3>Account</h3><ul><li><a href="{{ url_for('signup') }}">Create account</a></li><li><a href="{{ url_for('dashboard') if session.get('user_id') else url_for('login') }}">Dashboard</a></li></ul></div>
       </div>
       <div class="footer__legal">
-        <span>&copy; 2026 MockMate</span>
+        <span>&copy; 2026 VoxHire</span>
       </div>
     </div>
   </div>

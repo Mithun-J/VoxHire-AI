@@ -1,4 +1,4 @@
-# MockMate AI 🎙️⚡
+# VoxHire AI 🎙️⚡
 
 [![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![Flask](https://img.shields.io/badge/Flask-Studio-000000?style=for-the-badge&logo=flask&logoColor=white)](https://flask.palletsprojects.com/)
@@ -19,7 +19,7 @@ Your local AI mock-interview bestie that actually calls out your camera composur
 ## 📁 Repository Layout
 
 ```text
-MockMate-AI/
+VoxHire-AI/
 ├── src/                  # Flask app, resume parser, MediaPipe + ResEmoteNet pipeline
 ├── templates/            # Dark Ocean Slate HTML views (landing, interview, dashboard, auth)
 ├── static/               # CSS tokens, UI modules, icons & assets

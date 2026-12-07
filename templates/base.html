@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="google-site-verification" content="A71xj50ajMRh0zbcQiaWAVb_lI3wCVhp2MXWP0W6nEk" />
-    <title>{% block title %}MockMate – Your AI Interview Partner{% endblock %}</title>
+    <title>{% block title %}VoxHire – Your AI Interview Partner{% endblock %}</title>
     <script>
         (function () {
             try {
@@ -339,7 +339,7 @@
                             <circle cx="30" cy="30" r="2.5" fill="white" opacity="0.4" />
                         </svg>
                         <span
-                            class="font-extrabold text-2xl tracking-tight text-[#1f3038] dark:text-[#eef4f6] leading-none relative -top-0.5">MockMate</span>
+                            class="font-extrabold text-2xl tracking-tight text-[#1f3038] dark:text-[#eef4f6] leading-none relative -top-0.5">VoxHire</span>
                     </a>
                 </div>
                 <div class="flex items-center space-x-4">
@@ -498,7 +498,7 @@
             }
         }
 
-        window.applyMockMateTheme = function (isDark) {
+        window.applyVoxHireTheme = function (isDark) {
             html.classList.toggle('dark', Boolean(isDark));
             try { localStorage.setItem('darkMode', String(Boolean(isDark))); } catch (e) {}
             updateToggleButton();
@@ -510,11 +510,11 @@
         };
 
         const isDarkMode = localStorage.getItem('darkMode') !== 'false';
-        window.applyMockMateTheme(isDarkMode);
+        window.applyVoxHireTheme(isDarkMode);
 
         if (darkModeToggle) {
             darkModeToggle.addEventListener('click', () => {
-                window.applyMockMateTheme(!html.classList.contains('dark'));
+                window.applyVoxHireTheme(!html.classList.contains('dark'));
             });
         }
 
